@@ -35,7 +35,7 @@ html, body, #root {
 
 .panel h1 {
   margin: 0;
-  font-size: 19px;
+  font-size: 15px;
   font-weight: 650;
   color: #ffd97a;
 }
@@ -107,6 +107,10 @@ input[type='range']:focus-visible {
   color: #cfcfe8;
 }
 .date-row b { color: #fff; font-size: 15px; }
+
+.date-row span {
+  font-size: 15px;
+}
 
 input[type='range'] { width: 100%; accent-color: #d23bd2; }
 
@@ -189,10 +193,10 @@ button:hover { background: #e75ce7; }
   }
 
   .panel h1 {
-    font-size: 11px;
+    font-size: 15px;
     font-weight: 500;
-    letter-spacing: 0.26em;
-    line-height: 1.8;
+    letter-spacing: 0.1em;
+    line-height: 1.5;
     text-transform: uppercase;
     color: rgba(255, 255, 255, 0.62);
     flex-shrink: 0;
@@ -218,9 +222,8 @@ button:hover { background: #e75ce7; }
   }
 
   .current-sign {
+    justify-content: space-between;
     display: flex;
-    flex-direction: column;
-    align-items: flex-start;
     gap: 6px;
     padding: 0;
     margin: 0;
@@ -235,7 +238,7 @@ button:hover { background: #e75ce7; }
     color: #f089e2;
   }
   .sign-range {
-    font-size: 14px;
+    font-size: 15px;
     color: rgba(255, 255, 255, 0.62);
   }
 
@@ -252,7 +255,7 @@ button:hover { background: #e75ce7; }
     color: rgba(255, 255, 255, 0.62);
   }
   .date-row b {
-    font-size: 17px;
+    font-size: 15px;
     font-weight: 600;
     color: #fff;
   }
