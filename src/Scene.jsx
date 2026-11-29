@@ -1,11 +1,11 @@
-import { useMemo, useRef } from 'react';
-import { Canvas, useFrame } from '@react-three/fiber';
+import { useEffect, useMemo, useRef } from 'react';
+import { Canvas, useFrame, useThree } from '@react-three/fiber';
 import { OrbitControls, Billboard } from '@react-three/drei';
 import * as THREE from 'three';
 import { ZODIAC, sunLongitude, signIndexForLongitude } from './constellations.js';
 import { makeEarthTexture, makeGlowTexture, makeStarGlowTexture, makeDotTexture, makeTextSprite } from './textures.js';
 
-const RING = 110;      // radio del cinturón zodiacal
+const RING = 88;       // radio del cinturón zodiacal
 const ORBIT = 30;      // radio de la órbita terrestre
 const SUN_R = 9;
 const FIG_SCALE = 6.5; // escala de las figuras de constelación
@@ -117,26 +117,11 @@ const MAG_BUCKETS = [
   { max: Infinity, size: 1.2 },
 ];
 
-const STAR_LABEL_H = 0.3;     // alto de la leyenda en unidades locales de la figura
-const STAR_LABEL_MIN_PX = 20; // alto mínimo en pantalla para que se lea de lejos
-const STAR_LABEL_MAX_H = 1.35; // tope para que, al alejar la cámara, no se encimen
-const _labelPos = new THREE.Vector3();
-const _labelScale = new THREE.Vector3();
+const STAR_LABEL_H = 0.3; // alto de la leyenda en unidades locales de la figura
 
 function FeaturedStar({ star, position, active }) {
   const glow = useMemo(() => makeStarGlowTexture(star.color), [star.color]);
   const label = useMemo(() => makeTextSprite(star.name, { color: star.color, italic: false }), [star]);
-  const labelRef = useRef();
-  useFrame(({ camera, size }) => {
-    const sp = labelRef.current;
-    if (!sp?.parent) return;
-    sp.getWorldPosition(_labelPos);
-    const parentScale = sp.parent.getWorldScale(_labelScale).y;
-    const viewH = 2 * Math.tan((camera.fov * DEG) / 2) * _labelPos.distanceTo(camera.position);
-    const minH = (STAR_LABEL_MIN_PX / size.height) * viewH / parentScale;
-    const h = THREE.MathUtils.clamp(minH, STAR_LABEL_H, STAR_LABEL_MAX_H);
-    sp.scale.set(h * label.aspect, h, 1);
-  });
   const s = active ? 0.62 : 0.5;
   const left = star.label === 'left';
   return (
@@ -145,7 +130,6 @@ function FeaturedStar({ star, position, active }) {
         <spriteMaterial map={glow} transparent blending={THREE.AdditiveBlending} depthWrite={false} />
       </sprite>
       <sprite
-        ref={labelRef}
         position={[left ? -0.14 : 0.14, 0, 0.02]}
         center={[left ? 1 : 0, 0.5]}
         scale={[STAR_LABEL_H * label.aspect, STAR_LABEL_H, 1]}
@@ -156,7 +140,11 @@ function FeaturedStar({ star, position, active }) {
   );
 }
 
-function ConstellationFigure({ c, index, active, showLabels }) {
+const CONSTELLATION_LABEL_H_PX = 20;
+const ACTIVE_CONSTELLATION_LABEL_H_PX = 24;
+const _titlePos = new THREE.Vector3();
+
+function ConstellationFigure({ c, index, active }) {
   const angle = (index * 30 + 15) * DEG;
   const x = Math.cos(angle) * RING;
   const z = Math.sin(angle) * RING;
@@ -190,18 +178,25 @@ function ConstellationFigure({ c, index, active, showLabels }) {
     }),
     [c.name]
   );
+  const titleTex = active ? titles.active : titles.idle;
+  const titleH = active ? 4.8 : 3.8;
   const group = useRef();
   const title = useRef();
-  useFrame(() => {
+  const titleSprite = useRef();
+  useFrame(({ camera, size }) => {
     if (!group.current) return;
     const target = active ? FIG_SCALE * 1.4 : FIG_SCALE;
     const s = THREE.MathUtils.lerp(group.current.scale.x, target, 0.12);
     group.current.scale.setScalar(s);
     if (title.current) title.current.position.y = top * s + 2.2;
+    if (titleSprite.current) {
+      titleSprite.current.getWorldPosition(_titlePos);
+      const viewH = 2 * Math.tan((camera.fov * DEG) / 2) * _titlePos.distanceTo(camera.position);
+      const targetPx = active ? ACTIVE_CONSTELLATION_LABEL_H_PX : CONSTELLATION_LABEL_H_PX;
+      const h = Math.max(titleH, (targetPx / size.height) * viewH);
+      titleSprite.current.scale.set(h * titleTex.aspect, h, 1);
+    }
   });
-
-  const titleTex = active ? titles.active : titles.idle;
-  const titleH = active ? 4.8 : 3.8;
 
   const lineColor = active ? '#ff5cf0' : '#7f7fd4';
   const starColor = active ? '#ffffff' : '#c9c9ff';
@@ -231,11 +226,9 @@ function ConstellationFigure({ c, index, active, showLabels }) {
           ))}
         </group>
         <group ref={title} position={[0, top * FIG_SCALE + 2.2, 0]}>
-          {showLabels && (
-            <sprite center={[0.5, 0]} scale={[titleH * titleTex.aspect, titleH, 1]}>
-              <spriteMaterial map={titleTex.tex} transparent depthWrite={false} />
-            </sprite>
-          )}
+          <sprite ref={titleSprite} center={[0.5, 0]} scale={[titleH * titleTex.aspect, titleH, 1]}>
+            <spriteMaterial map={titleTex.tex} transparent depthWrite={false} />
+          </sprite>
         </group>
       </Billboard>
     </>
@@ -291,12 +284,41 @@ function Animator({ playing, speed, setDay }) {
   return null;
 }
 
-export default function Scene({ day, playing, speed, setDay, showLabels }) {
+const FIT_RADIUS = RING + 26;
+const SUN_SCREEN_Y = 0.3;
+
+function ZenithControls() {
+  const controls = useRef();
+  const camera = useThree(state => state.camera);
+  const size = useThree(state => state.size);
+
+  useEffect(() => {
+    const verticalHalf = Math.tan((camera.fov * DEG) / 2);
+    const horizontalHalf = verticalHalf * (size.width / size.height);
+    const verticalRoom = Math.min(SUN_SCREEN_Y, 1 - SUN_SCREEN_Y);
+    const distance = Math.max(
+      FIT_RADIUS / horizontalHalf,
+      FIT_RADIUS / (2 * verticalRoom * verticalHalf)
+    ) * 1.02;
+    const visibleHalfHeight = distance * verticalHalf;
+    const lift = (0.5 - SUN_SCREEN_Y) * 2 * visibleHalfHeight;
+
+    camera.position.set(0, distance, lift);
+    if (controls.current) {
+      controls.current.target.set(0, 0, lift);
+      controls.current.update();
+    }
+  }, [camera, size]);
+
+  return <OrbitControls ref={controls} enableDamping dampingFactor={0.08} maxDistance={700} minDistance={60} />;
+}
+
+export default function Scene({ day, playing, speed, setDay }) {
   const activeIdx = signIndexForLongitude(sunLongitude(day));
   const bg = useMemo(() => starField(), []);
 
   return (
-    <Canvas camera={{ position: [0, 90, 230], fov: 50, near: 0.1, far: 2000 }} style={{ background: '#050510' }}>
+    <Canvas camera={{ position: [0, 420, 0.1], fov: 50, near: 0.1, far: 2000 }} style={{ background: '#050510' }}>
       <ambientLight intensity={0.25} />
       <points geometry={bg}>
         <pointsMaterial color="#9db2e8" size={1.1} sizeAttenuation={false} transparent opacity={0.8} />
@@ -307,10 +329,10 @@ export default function Scene({ day, playing, speed, setDay, showLabels }) {
       <EclipticBand />
       <EclipticLabel />
       {ZODIAC.map((c, i) => (
-        <ConstellationFigure key={c.name} c={c} index={i} active={i === activeIdx} showLabels={showLabels} />
+        <ConstellationFigure key={c.name} c={c} index={i} active={i === activeIdx} />
       ))}
       <Animator playing={playing} speed={speed} setDay={setDay} />
-      <OrbitControls enableDamping dampingFactor={0.08} maxDistance={700} minDistance={60} />
+      <ZenithControls />
     </Canvas>
   );
 }
