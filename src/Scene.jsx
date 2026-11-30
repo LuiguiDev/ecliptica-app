@@ -3,10 +3,11 @@ import { Canvas, useFrame, useThree } from '@react-three/fiber';
 import { OrbitControls, Billboard } from '@react-three/drei';
 import * as THREE from 'three';
 import { ZODIAC, sunLongitude, signIndexForLongitude } from './constellations.js';
-import { makeEarthTexture, makeGlowTexture, makeStarGlowTexture, makeDotTexture, makeTextSprite } from './textures.js';
+import { makeEarthTextures, makeGlowTexture, makeStarGlowTexture, makeDotTexture, makeTextSprite } from './textures.js';
 
 const RING = 88;       // radio del cinturón zodiacal
-const ORBIT = 30;      // radio de la órbita terrestre
+const ORBIT = 36;      // radio de la órbita terrestre
+const EARTH_R = 3.9;   // radio de la Tierra
 const SUN_R = 9;
 const FIG_SCALE = 9.1; // escala de las figuras de constelación
 const DEG = Math.PI / 180;
@@ -57,17 +58,40 @@ function Sun() {
 
 function Earth({ day }) {
   const ref = useRef();
-  const tex = useMemo(() => makeEarthTexture(), []);
+  const { day: dayTex, night: nightTex } = useMemo(() => makeEarthTextures(), []);
+  const sunDirView = useMemo(() => ({ value: new THREE.Vector3(0, 0, 1) }), []);
+  const material = useMemo(() => {
+    const m = new THREE.MeshStandardMaterial({
+      map: dayTex,
+      emissiveMap: nightTex,
+      emissive: new THREE.Color('#ffffff'),
+      emissiveIntensity: 2.5,
+      roughness: 0.9,
+      metalness: 0,
+    });
+    // Las luces de ciudad solo aparecen en el lado nocturno: se atenúan según
+    // el ángulo entre la normal de la superficie y la dirección al Sol.
+    m.onBeforeCompile = shader => {
+      shader.uniforms.uSunDirView = sunDirView;
+      shader.fragmentShader = ('uniform vec3 uSunDirView;\n' + shader.fragmentShader)
+        .replace(
+          '#include <emissivemap_fragment>',
+          `#include <emissivemap_fragment>
+          totalEmissiveRadiance *= 1.0 - smoothstep(-0.1, 0.2, dot(normalize(vNormal), normalize(uSunDirView)));`
+        );
+    };
+    return m;
+  }, [dayTex, nightTex, sunDirView]);
   const lambda = (sunLongitude(day) + 180) * DEG; // Tierra opuesta al signo visible
   const x = Math.cos(lambda) * ORBIT;
   const z = Math.sin(lambda) * ORBIT;
-  useFrame((_, dt) => {
+  useFrame(({ camera }, dt) => {
     if (ref.current) ref.current.rotation.y += dt * 0.6;
+    sunDirView.value.set(-x, 0, -z).transformDirection(camera.matrixWorldInverse);
   });
   return (
-    <mesh ref={ref} position={[x, 0, z]}>
-      <sphereGeometry args={[2.6, 32, 32]} />
-      <meshStandardMaterial map={tex} roughness={0.9} metalness={0} />
+    <mesh ref={ref} position={[x, 0, z]} material={material}>
+      <sphereGeometry args={[EARTH_R, 32, 32]} />
     </mesh>
   );
 }
@@ -80,7 +104,7 @@ function SightArrow({ day }) {
   const dir = earthPos.clone().negate().normalize(); // Tierra → Sol → anillo
   const headLen = 7;
   const end = earthPos.clone().addScaledVector(dir, ORBIT + RING - 6);
-  const shaftStart = earthPos.clone().addScaledVector(dir, 3);
+  const shaftStart = earthPos.clone().addScaledVector(dir, EARTH_R + 0.4);
   const shaftLen = end.clone().sub(shaftStart).length() - headLen;
   const quat = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir);
 
