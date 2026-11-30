@@ -8,7 +8,7 @@ import { makeEarthTexture, makeGlowTexture, makeStarGlowTexture, makeDotTexture,
 const RING = 88;       // radio del cinturón zodiacal
 const ORBIT = 30;      // radio de la órbita terrestre
 const SUN_R = 9;
-const FIG_SCALE = 6.5; // escala de las figuras de constelación
+const FIG_SCALE = 9.1; // escala de las figuras de constelación
 const DEG = Math.PI / 180;
 
 function starField() {
@@ -117,7 +117,7 @@ const MAG_BUCKETS = [
   { max: Infinity, size: 1.2 },
 ];
 
-const STAR_LABEL_H = 0.3; // alto de la leyenda en unidades locales de la figura
+const STAR_LABEL_H = 0.3 / 1.4; // alto de la leyenda en unidades locales de la figura (compensa el aumento de FIG_SCALE)
 
 function FeaturedStar({ star, position, active }) {
   const glow = useMemo(() => makeStarGlowTexture(star.color), [star.color]);
