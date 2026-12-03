@@ -190,6 +190,97 @@ const CATALOG = [
   },
 ];
 
+// Constelaciones y asterismos fuera del zodiaco, para contrastar con él.
+// `scale`: tamaño relativo de la figura en la escena.
+const OTHER_CATALOG = [
+  {
+    name: 'Orión',
+    stars: [
+      ['α', 5.9195, 7.41, 0.5], ['β', 5.2423, -8.20, 0.1], ['γ', 5.4189, 6.35, 1.6],
+      ['δ', 5.5334, -0.30, 2.2], ['ε', 5.6036, -1.20, 1.7], ['ζ', 5.6793, -1.94, 1.8],
+      ['κ', 5.7959, -9.67, 2.1], ['λ', 5.5856, 9.93, 3.5], ['μ', 6.0397, 9.65, 4.1],
+      ['ξ', 6.2002, 14.21, 4.5], ['ν', 6.1263, 14.77, 4.4], ['χ1', 5.9066, 20.28, 4.4],
+      ['χ2', 6.0653, 20.14, 4.6], ['π1', 4.9149, 10.15, 4.7], ['π2', 4.8435, 8.90, 4.4],
+      ['π3', 4.8307, 6.96, 3.2], ['π4', 4.8534, 5.61, 3.7], ['π5', 4.9042, 2.44, 3.7],
+      ['π6', 4.9758, 1.71, 4.5],
+    ],
+    lines: [
+      ['λ', 'α'], ['λ', 'γ'], ['α', 'ζ'], ['γ', 'δ'], ['δ', 'ε'], ['ε', 'ζ'],
+      ['ζ', 'κ'], ['δ', 'β'], ['α', 'μ'], ['μ', 'ξ'], ['ξ', 'ν'], ['ν', 'χ2'],
+      ['χ2', 'χ1'], ['γ', 'π3'], ['π1', 'π2'], ['π2', 'π3'], ['π3', 'π4'],
+      ['π4', 'π5'], ['π5', 'π6'],
+    ],
+    featured: [
+      { star: 'α', name: 'Betelgeuse', tone: 'orange', label: 'left' }, // M1-2 Ia
+      { star: 'β', name: 'Rigel', tone: 'blue' }, // B8 Ia
+    ],
+  },
+  {
+    name: 'Osa Mayor',
+    stars: [
+      ['α', 11.0621, 61.75, 1.8], ['β', 11.0307, 56.38, 2.4], ['γ', 11.8972, 53.69, 2.4],
+      ['δ', 12.2571, 57.03, 3.3], ['ε', 12.9005, 55.96, 1.8], ['ζ', 13.3988, 54.93, 2.3],
+      ['η', 13.7923, 49.31, 1.9], ['ο', 8.5044, 60.72, 3.4], ['h', 9.5255, 63.06, 3.7],
+      ['υ', 9.8498, 59.04, 3.8], ['φ', 9.8684, 54.06, 4.6], ['θ', 9.5476, 51.68, 3.2],
+      ['ι', 8.9868, 48.04, 3.1], ['κ', 9.0604, 47.16, 3.6], ['χ', 11.7675, 47.78, 3.7],
+      ['ν', 11.3080, 33.09, 3.5], ['ξ', 11.3030, 31.53, 3.8], ['ψ', 11.1611, 44.50, 3.0],
+      ['μ', 10.3721, 41.50, 3.1], ['λ', 10.2849, 42.91, 3.5],
+    ],
+    lines: [
+      ['α', 'β'], ['β', 'γ'], ['γ', 'δ'], ['δ', 'α'], ['δ', 'ε'], ['ε', 'ζ'], ['ζ', 'η'],
+      ['α', 'h'], ['h', 'ο'], ['h', 'υ'], ['υ', 'β'], ['υ', 'φ'], ['φ', 'θ'],
+      ['θ', 'ι'], ['θ', 'κ'], ['γ', 'χ'], ['χ', 'ν'], ['ν', 'ξ'], ['χ', 'ψ'],
+      ['ψ', 'μ'], ['μ', 'λ'],
+    ],
+    featured: [{ star: 'α', name: 'Dubhe', tone: 'orange' }], // K0 III
+  },
+  {
+    name: 'Pléyades',
+    scale: 0.55,
+    stars: [
+      ['η', 3.7914, 24.11, 2.9], ['27', 3.8193, 24.05, 3.6], ['17', 3.7479, 24.11, 3.7],
+      ['20', 3.7636, 24.37, 3.9], ['23', 3.7724, 23.95, 4.2], ['19', 3.7535, 24.47, 4.3],
+      ['28', 3.8197, 24.14, 5.1], ['16', 3.7377, 24.29, 5.5],
+    ],
+    lines: [
+      ['27', 'η'], ['η', '23'], ['23', '17'], ['17', '20'], ['20', 'η'],
+      ['20', '19'], ['17', '16'], ['27', '28'],
+    ],
+    featured: [{ star: 'η', name: 'Alcíone', tone: 'blue' }], // B7 III
+  },
+  {
+    name: 'Corona Boreal',
+    stars: [
+      ['α', 15.5781, 26.71, 2.2], ['β', 15.4638, 29.11, 3.7], ['θ', 15.5488, 31.36, 4.1],
+      ['γ', 15.7124, 26.30, 3.8], ['δ', 15.8265, 26.07, 4.6], ['ε', 15.9598, 26.88, 4.2],
+      ['ι', 16.0240, 29.85, 5.0],
+    ],
+    lines: [['θ', 'β'], ['β', 'α'], ['α', 'γ'], ['γ', 'δ'], ['δ', 'ε'], ['ε', 'ι']],
+    featured: [{ star: 'α', name: 'Alphecca', tone: 'blue' }], // A0 V
+  },
+  {
+    name: 'Triángulo de Verano',
+    stars: [
+      ['α Lyr', 18.6156, 38.78, 0.0], ['α Cyg', 20.6905, 45.28, 1.3], ['α Aql', 19.8464, 8.87, 0.8],
+    ],
+    lines: [['α Lyr', 'α Cyg'], ['α Cyg', 'α Aql'], ['α Aql', 'α Lyr']],
+    featured: [
+      { star: 'α Lyr', name: 'Vega', tone: 'blue' }, // A0 V
+      { star: 'α Cyg', name: 'Deneb', tone: 'blue', label: 'left' }, // A2 Ia
+      { star: 'α Aql', name: 'Altair', tone: 'blue' }, // A7 V
+    ],
+  },
+  {
+    name: 'Triángulo Austral',
+    stars: [
+      ['α', 16.8111, -69.03, 1.9], ['β', 15.9191, -63.43, 2.8], ['γ', 15.3152, -68.68, 2.9],
+      ['ε', 15.6120, -66.32, 4.1],
+    ],
+    lines: [['α', 'β'], ['β', 'ε'], ['ε', 'γ'], ['γ', 'α']],
+    featured: [{ star: 'α', name: 'Atria', tone: 'orange' }], // K2 IIb-IIIa
+  },
+];
+
 // Polo norte de la eclíptica (AR 18h, Dec +66.56°): las figuras se orientan
 // con la eclíptica en horizontal, igual que el anillo de la escena.
 const ECL_POLE = toVector(18, 66.56);
@@ -207,11 +298,19 @@ const normalize = a => {
   return a.map(v => v / l);
 };
 
+const OBLIQUITY = (23.4393 * Math.PI) / 180;
+
+// Longitud y latitud eclípticas (grados) de un vector ecuatorial unitario
+function eclipticOf([x, y, z]) {
+  const ye = y * Math.cos(OBLIQUITY) + z * Math.sin(OBLIQUITY);
+  const ze = -y * Math.sin(OBLIQUITY) + z * Math.cos(OBLIQUITY);
+  const lon = (Math.atan2(ye, x) * 180) / Math.PI;
+  return { lon: (lon + 360) % 360, lat: (Math.asin(ze) * 180) / Math.PI };
+}
+
 // Proyección gnomónica (como se ve el cielo desde la Tierra) centrada en la
 // constelación, normalizada a [-1, 1] conservando las proporciones.
-function project(c) {
-  const vecs = c.stars.map(([, ra, dec]) => toVector(ra, dec));
-  const center = normalize(vecs.reduce((s, v) => s.map((x, i) => x + v[i]), [0, 0, 0]));
+function project(vecs, center) {
   const east = normalize(cross(ECL_POLE, center));
   const north = cross(center, east);
   const pts = vecs.map(v => {
@@ -228,16 +327,47 @@ function project(c) {
 
 export const STAR_TONES = { blue: '#5cb8ff', orange: '#ff9a3c' };
 
-export const ZODIAC = CATALOG.map(c => {
+function build(c) {
   const index = Object.fromEntries(c.stars.map(([id], i) => [id, i]));
+  const vecs = c.stars.map(([, ra, dec]) => toVector(ra, dec));
+  const center = normalize(vecs.reduce((s, v) => s.map((x, i) => x + v[i]), [0, 0, 0]));
   return {
     name: c.name,
     range: c.range,
-    stars: project(c),
+    scale: c.scale ?? 1,
+    ...eclipticOf(center),
+    stars: project(vecs, center),
     mags: c.stars.map(s => s[3]),
     lines: c.lines.map(([a, b]) => [index[a], index[b]]),
     featured: c.featured.map(f => ({ ...f, index: index[f.star], color: STAR_TONES[f.tone] })),
   };
+}
+
+// Las figuras del zodiaco se dibujan centradas en su signo (i·30° + 15°).
+export const ZODIAC = CATALOG.map((c, i) => ({ ...build(c), angle: i * 30 + 15 }));
+
+// Las demás se ubican interpolando su longitud real entre las de las
+// constelaciones zodiacales vecinas, para conservar su vecindad en el cielo.
+const ANCHORS = ZODIAC.reduce((acc, c) => {
+  let lon = c.lon;
+  while (acc.length && lon < acc[acc.length - 1][0]) lon += 360;
+  return [...acc, [lon, c.angle]];
+}, []);
+ANCHORS.push([ANCHORS[0][0] + 360, ANCHORS[0][1] + 360]);
+
+function displayAngle(lon) {
+  let l = lon;
+  while (l < ANCHORS[0][0]) l += 360;
+  while (l >= ANCHORS[ANCHORS.length - 1][0]) l -= 360;
+  const i = ANCHORS.findIndex(([a], k) => l >= a && l < ANCHORS[k + 1][0]);
+  const [l0, a0] = ANCHORS[i];
+  const [l1, a1] = ANCHORS[i + 1];
+  return (a0 + ((l - l0) / (l1 - l0)) * (a1 - a0)) % 360;
+}
+
+export const OTHERS = OTHER_CATALOG.map(c => {
+  const b = build(c);
+  return { ...b, angle: displayAngle(b.lon) };
 });
 
 // Día del año del equinoccio de marzo (21 de marzo ≈ día 80)

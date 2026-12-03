@@ -12,6 +12,20 @@ function EyeIcon({ slashed = false }) {
   );
 }
 
+function ConstellationIcon() {
+  return (
+    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round">
+      <path d="M4 18l5-7 6 3 5-8" />
+      <g fill="currentColor" stroke="none">
+        <circle cx="4" cy="18" r="2" />
+        <circle cx="9" cy="11" r="2" />
+        <circle cx="15" cy="14" r="2" />
+        <circle cx="20" cy="6" r="2" />
+      </g>
+    </svg>
+  );
+}
+
 function PlayIcon({ playing }) {
   return playing ? (
     <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round">
@@ -61,18 +75,30 @@ export default function App() {
   const [playing, setPlaying] = useState(true);
   const [speed, setSpeed] = useState(5); // días por segundo
   const [uiVisible, setUiVisible] = useState(true);
+  const [othersVisible, setOthersVisible] = useState(true);
 
   const sign = ZODIAC[signIndexForLongitude(sunLongitude(day))];
+  const othersLabel = othersVisible ? 'Ocultar otras constelaciones' : 'Mostrar otras constelaciones';
 
   return (
     <div className="app">
-      <Scene day={day} playing={playing} speed={speed} setDay={setDay} />
+      <Scene day={day} playing={playing} speed={speed} setDay={setDay} othersVisible={othersVisible} />
 
       {uiVisible ? (
         <div className="panel">
           <div className="panel-top">
             <h1>El movimiento<br />aparente del Sol</h1>
             <div className="panel-actions">
+              <button
+                type="button"
+                className={`icon-btn others-btn${othersVisible ? ' is-on' : ''}`}
+                aria-label={othersLabel}
+                aria-pressed={othersVisible}
+                title={othersLabel}
+                onClick={() => setOthersVisible(v => !v)}
+              >
+                <ConstellationIcon />
+              </button>
               <button
                 type="button"
                 className="icon-btn"

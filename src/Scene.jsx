@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef } from 'react';
 import { Canvas, useFrame, useThree } from '@react-three/fiber';
 import { OrbitControls, Billboard } from '@react-three/drei';
 import * as THREE from 'three';
-import { ZODIAC, sunLongitude, signIndexForLongitude } from './constellations.js';
+import { ZODIAC, OTHERS, sunLongitude, signIndexForLongitude } from './constellations.js';
 import { makeEarthTextures, makeGlowTexture, makeStarGlowTexture, makeDotTexture, makeTextSprite } from './textures.js';
 
 const RING = 88;       // radio del cinturón zodiacal
@@ -143,10 +143,11 @@ const MAG_BUCKETS = [
 
 const STAR_LABEL_H = 0.3 / 1.4; // alto de la leyenda en unidades locales de la figura (compensa el aumento de FIG_SCALE)
 
-function FeaturedStar({ star, position, active }) {
+function FeaturedStar({ star, position, active, scale = 1 }) {
   const glow = useMemo(() => makeStarGlowTexture(star.color), [star.color]);
   const label = useMemo(() => makeTextSprite(star.name, { color: star.color, italic: false }), [star]);
-  const s = active ? 0.62 : 0.5;
+  const s = (active ? 0.62 : 0.5) / scale;
+  const h = STAR_LABEL_H / scale;
   const left = star.label === 'left';
   return (
     <group position={position}>
@@ -154,9 +155,9 @@ function FeaturedStar({ star, position, active }) {
         <spriteMaterial map={glow} transparent blending={THREE.AdditiveBlending} depthWrite={false} />
       </sprite>
       <sprite
-        position={[left ? -0.14 : 0.14, 0, 0.02]}
+        position={[(left ? -0.14 : 0.14) / scale, 0, 0.02]}
         center={[left ? 1 : 0, 0.5]}
-        scale={[STAR_LABEL_H * label.aspect, STAR_LABEL_H, 1]}
+        scale={[h * label.aspect, h, 1]}
       >
         <spriteMaterial map={label.tex} transparent depthWrite={false} />
       </sprite>
@@ -168,11 +169,13 @@ const CONSTELLATION_LABEL_H_PX = 20;
 const ACTIVE_CONSTELLATION_LABEL_H_PX = 24;
 const _titlePos = new THREE.Vector3();
 
-function ConstellationFigure({ c, index, active }) {
-  const angle = (index * 30 + 15) * DEG;
-  const x = Math.cos(angle) * RING;
-  const z = Math.sin(angle) * RING;
+const THEMES = {
+  zodiac: { line: '#7f7fd4', lineOpacity: 0.65, star: '#c9c9ff', title: '#a9a9e0' },
+  other: { line: '#4fbfa8', lineOpacity: 0.6, star: '#d4fff4', title: '#7fdcc8' },
+};
 
+function ConstellationFigure({ c, position, active = false, theme = THEMES.zodiac }) {
+  const baseScale = FIG_SCALE * c.scale;
   const { lineGeo, pointGeos } = useMemo(() => {
     const linePts = [];
     for (const [a, b] of c.lines) {
@@ -197,10 +200,10 @@ function ConstellationFigure({ c, index, active }) {
   const top = useMemo(() => Math.max(...c.stars.map(([, sy]) => sy)), [c]);
   const titles = useMemo(
     () => ({
-      idle: makeTextSprite(c.name, { color: '#a9a9e0', italic: false }),
+      idle: makeTextSprite(c.name, { color: theme.title, italic: false }),
       active: makeTextSprite(c.name, { color: '#ff8ef2', italic: false }),
     }),
-    [c.name]
+    [c.name, theme.title]
   );
   const titleTex = active ? titles.active : titles.idle;
   const titleH = active ? 4.8 : 3.8;
@@ -209,7 +212,7 @@ function ConstellationFigure({ c, index, active }) {
   const titleSprite = useRef();
   useFrame(({ camera, size }) => {
     if (!group.current) return;
-    const target = active ? FIG_SCALE * 1.4 : FIG_SCALE;
+    const target = active ? baseScale * 1.4 : baseScale;
     const s = THREE.MathUtils.lerp(group.current.scale.x, target, 0.12);
     group.current.scale.setScalar(s);
     if (title.current) title.current.position.y = top * s + 2.2;
@@ -222,15 +225,15 @@ function ConstellationFigure({ c, index, active }) {
     }
   });
 
-  const lineColor = active ? '#ff5cf0' : '#7f7fd4';
-  const starColor = active ? '#ffffff' : '#c9c9ff';
+  const lineColor = active ? '#ff5cf0' : theme.line;
+  const starColor = active ? '#ffffff' : theme.star;
 
   return (
     <>
-      <Billboard position={[x, 0, z]}>
-        <group ref={group} scale={[FIG_SCALE, FIG_SCALE, FIG_SCALE]}>
+      <Billboard position={position}>
+        <group ref={group} scale={[baseScale, baseScale, baseScale]}>
           <lineSegments geometry={lineGeo}>
-            <lineBasicMaterial color={lineColor} transparent opacity={active ? 1 : 0.65} />
+            <lineBasicMaterial color={lineColor} transparent opacity={active ? 1 : theme.lineOpacity} />
           </lineSegments>
           {pointGeos.map(({ geo, size }) => (
             <points key={size} geometry={geo}>
@@ -246,16 +249,55 @@ function ConstellationFigure({ c, index, active }) {
             </points>
           ))}
           {c.featured.map(f => (
-            <FeaturedStar key={f.star} star={f} position={[...c.stars[f.index], 0.01]} active={active} />
+            <FeaturedStar key={f.star} star={f} position={[...c.stars[f.index], 0.01]} active={active} scale={c.scale} />
           ))}
         </group>
-        <group ref={title} position={[0, top * FIG_SCALE + 2.2, 0]}>
+        <group ref={title} position={[0, top * baseScale + 2.2, 0]}>
           <sprite ref={titleSprite} center={[0.5, 0]} scale={[titleH * titleTex.aspect, titleH, 1]}>
             <spriteMaterial map={titleTex.tex} transparent depthWrite={false} />
           </sprite>
         </group>
       </Billboard>
     </>
+  );
+}
+
+// La Tierra recorre la órbita en sentido horario visto desde +y, así que la
+// vista cenital mira desde el polo sur de la eclíptica: el norte queda en −y.
+const ECLIPTIC_NORTH = -1;
+
+// Constelación fuera del zodiaco: sobre la esfera celeste a su latitud
+// eclíptica real. Su opacidad se funde al activarla o desactivarla.
+function OtherConstellation({ c, visible }) {
+  const group = useRef();
+  const fade = useRef(visible ? 1 : 0);
+  const applied = useRef(null);
+  const position = useMemo(() => {
+    const a = c.angle * DEG;
+    const b = c.lat * DEG * ECLIPTIC_NORTH;
+    return [Math.cos(b) * Math.cos(a) * RING, Math.sin(b) * RING, Math.cos(b) * Math.sin(a) * RING];
+  }, [c]);
+
+  useFrame(() => {
+    if (!group.current) return;
+    const target = visible ? 1 : 0;
+    const f = Math.abs(fade.current - target) < 0.005 ? target : THREE.MathUtils.lerp(fade.current, target, 0.12);
+    fade.current = f;
+    if (f === applied.current) return;
+    applied.current = f;
+    group.current.visible = f > 0;
+    group.current.traverse(o => {
+      o.renderOrder = -1; // se dibujan antes que el zodiaco, que queda encima
+      if (!o.material) return;
+      o.material.userData.baseOpacity ??= o.material.opacity;
+      o.material.opacity = o.material.userData.baseOpacity * f;
+    });
+  });
+
+  return (
+    <group ref={group}>
+      <ConstellationFigure c={c} position={position} theme={THEMES.other} />
+    </group>
   );
 }
 
@@ -337,7 +379,7 @@ function ZenithControls() {
   return <OrbitControls ref={controls} enableDamping dampingFactor={0.08} maxDistance={700} minDistance={60} />;
 }
 
-export default function Scene({ day, playing, speed, setDay }) {
+export default function Scene({ day, playing, speed, setDay, othersVisible }) {
   const activeIdx = signIndexForLongitude(sunLongitude(day));
   const bg = useMemo(() => starField(), []);
 
@@ -353,7 +395,15 @@ export default function Scene({ day, playing, speed, setDay }) {
       <EclipticBand />
       <EclipticLabel />
       {ZODIAC.map((c, i) => (
-        <ConstellationFigure key={c.name} c={c} index={i} active={i === activeIdx} />
+        <ConstellationFigure
+          key={c.name}
+          c={c}
+          position={[Math.cos(c.angle * DEG) * RING, 0, Math.sin(c.angle * DEG) * RING]}
+          active={i === activeIdx}
+        />
+      ))}
+      {OTHERS.map(c => (
+        <OtherConstellation key={c.name} c={c} visible={othersVisible} />
       ))}
       <Animator playing={playing} speed={speed} setDay={setDay} />
       <ZenithControls />
