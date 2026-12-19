@@ -11,6 +11,31 @@ const EARTH_R = 3.9;   // radio de la Tierra
 const SUN_R = 9;
 const FIG_SCALE = 9.1; // escala de las figuras de constelación
 const DEG = Math.PI / 180;
+const OBLIQUITY = 23.44 * DEG; // inclinación del eje terrestre respecto a la eclíptica
+const TILT_COLOR = '#7fe7ff';
+
+// Funde la opacidad de un grupo al mostrarlo u ocultarlo. Devuelve la ref del
+// grupo y la del factor de fundido [0, 1].
+function useFade(visible, renderOrder) {
+  const group = useRef();
+  const fade = useRef(visible ? 1 : 0);
+  const applied = useRef(null);
+  useFrame(() => {
+    const target = visible ? 1 : 0;
+    const f = Math.abs(fade.current - target) < 0.005 ? target : THREE.MathUtils.lerp(fade.current, target, 0.12);
+    fade.current = f;
+    if (!group.current || f === applied.current) return;
+    applied.current = f;
+    group.current.visible = f > 0;
+    group.current.traverse(o => {
+      if (renderOrder !== undefined) o.renderOrder = renderOrder;
+      if (!o.material) return;
+      o.material.userData.baseOpacity ??= o.material.opacity;
+      o.material.opacity = o.material.userData.baseOpacity * f;
+    });
+  });
+  return [group, fade];
+}
 
 function starField() {
   const n = 1800;
@@ -56,8 +81,10 @@ function Sun() {
   );
 }
 
-function Earth({ day }) {
+function Earth({ day, tiltVisible }) {
   const ref = useRef();
+  const tilt = useRef();
+  const [axis, tiltFade] = useFade(tiltVisible);
   const { day: dayTex, night: nightTex } = useMemo(() => makeEarthTextures(), []);
   const sunDirView = useMemo(() => ({ value: new THREE.Vector3(0, 0, 1) }), []);
   const material = useMemo(() => {
@@ -87,12 +114,23 @@ function Earth({ day }) {
   const z = Math.sin(lambda) * ORBIT;
   useFrame(({ camera }, dt) => {
     if (ref.current) ref.current.rotation.y += dt * 0.6;
+    if (tilt.current) tilt.current.rotation.x = AXIS_TILT * tiltFade.current;
     sunDirView.value.set(-x, 0, -z).transformDirection(camera.matrixWorldInverse);
   });
   return (
-    <mesh ref={ref} position={[x, 0, z]} material={material}>
-      <sphereGeometry args={[EARTH_R, 32, 32]} />
-    </mesh>
+    <group position={[x, 0, z]}>
+      <group ref={tilt}>
+        <mesh ref={ref} material={material}>
+          <sphereGeometry args={[EARTH_R, 32, 32]} />
+        </mesh>
+        <group ref={axis}>
+          <mesh>
+            <cylinderGeometry args={[0.22, 0.22, EARTH_R * 2 + 6, 8, 1, true]} />
+            <meshBasicMaterial color={TILT_COLOR} transparent />
+          </mesh>
+        </group>
+      </group>
+    </group>
   );
 }
 
@@ -265,34 +303,19 @@ function ConstellationFigure({ c, position, active = false, theme = THEMES.zodia
 // La Tierra recorre la órbita en sentido horario visto desde +y, así que la
 // vista cenital mira desde el polo sur de la eclíptica: el norte queda en −y.
 const ECLIPTIC_NORTH = -1;
+// Giro en x que lleva el eje +y local al eje de la Tierra. El polo norte se
+// inclina hacia longitud 90°, de cara al Sol en el solsticio de junio.
+const AXIS_TILT = ECLIPTIC_NORTH * OBLIQUITY;
 
 // Constelación fuera del zodiaco: sobre la esfera celeste a su latitud
 // eclíptica real. Su opacidad se funde al activarla o desactivarla.
 function OtherConstellation({ c, visible }) {
-  const group = useRef();
-  const fade = useRef(visible ? 1 : 0);
-  const applied = useRef(null);
+  const [group] = useFade(visible, -1); // se dibujan antes que el zodiaco, que queda encima
   const position = useMemo(() => {
     const a = c.angle * DEG;
     const b = c.lat * DEG * ECLIPTIC_NORTH;
     return [Math.cos(b) * Math.cos(a) * RING, Math.sin(b) * RING, Math.cos(b) * Math.sin(a) * RING];
   }, [c]);
-
-  useFrame(() => {
-    if (!group.current) return;
-    const target = visible ? 1 : 0;
-    const f = Math.abs(fade.current - target) < 0.005 ? target : THREE.MathUtils.lerp(fade.current, target, 0.12);
-    fade.current = f;
-    if (f === applied.current) return;
-    applied.current = f;
-    group.current.visible = f > 0;
-    group.current.traverse(o => {
-      o.renderOrder = -1; // se dibujan antes que el zodiaco, que queda encima
-      if (!o.material) return;
-      o.material.userData.baseOpacity ??= o.material.opacity;
-      o.material.opacity = o.material.userData.baseOpacity * f;
-    });
-  });
 
   return (
     <group ref={group}>
@@ -329,6 +352,22 @@ function EclipticBand() {
         </bufferGeometry>
         <lineBasicMaterial color="#8e8ee0" transparent opacity={0.8} />
       </lineLoop>
+    </group>
+  );
+}
+
+// Ecuador celeste: plano perpendicular al eje terrestre, que corta la
+// eclíptica en los equinoccios (longitudes 0° y 180°).
+function CelestialEquator({ visible }) {
+  const [group] = useFade(visible);
+  const line = useMemo(() => {
+    const geo = new THREE.BufferGeometry().setFromPoints(circlePoints(RING));
+    const mat = new THREE.LineDashedMaterial({ color: TILT_COLOR, dashSize: 4, gapSize: 5, transparent: true, opacity: 0.9 });
+    return new THREE.Line(geo, mat).computeLineDistances();
+  }, []);
+  return (
+    <group ref={group} rotation-x={AXIS_TILT}>
+      <primitive object={line} />
     </group>
   );
 }
@@ -379,7 +418,7 @@ function ZenithControls() {
   return <OrbitControls ref={controls} enableDamping dampingFactor={0.08} maxDistance={700} minDistance={60} />;
 }
 
-export default function Scene({ day, playing, speed, setDay, othersVisible }) {
+export default function Scene({ day, playing, speed, setDay, othersVisible, tiltVisible }) {
   const activeIdx = signIndexForLongitude(sunLongitude(day));
   const bg = useMemo(() => starField(), []);
 
@@ -390,9 +429,10 @@ export default function Scene({ day, playing, speed, setDay, othersVisible }) {
         <pointsMaterial color="#9db2e8" size={1.1} sizeAttenuation={false} transparent opacity={0.8} />
       </points>
       <Sun />
-      <Earth day={day} />
+      <Earth day={day} tiltVisible={tiltVisible} />
       <SightArrow day={day} />
       <EclipticBand />
+      <CelestialEquator visible={tiltVisible} />
       <EclipticLabel />
       {ZODIAC.map((c, i) => (
         <ConstellationFigure
