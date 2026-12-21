@@ -8,7 +8,6 @@
 const CATALOG = [
   {
     name: 'Aries',
-    range: '21 mar – 19 abr',
     stars: [
       ['α', 2.1195, 23.46, 2.0], ['β', 1.9106, 20.81, 2.6],
       ['γ', 1.8922, 19.29, 3.9], ['41', 2.8333, 27.26, 3.6],
@@ -18,7 +17,6 @@ const CATALOG = [
   },
   {
     name: 'Tauro',
-    range: '20 abr – 20 may',
     stars: [
       ['α', 4.5987, 16.51, 0.9], ['β', 5.4382, 28.61, 1.7], ['ζ', 5.6274, 21.14, 3.0],
       ['θ', 4.4778, 15.87, 3.4], ['γ', 4.3300, 15.63, 3.7], ['δ', 4.3822, 17.54, 3.8],
@@ -33,7 +31,6 @@ const CATALOG = [
   },
   {
     name: 'Géminis',
-    range: '21 may – 20 jun',
     stars: [
       ['α', 7.5766, 31.89, 1.6], ['β', 7.7553, 28.03, 1.1], ['γ', 6.6285, 16.40, 1.9],
       ['ε', 6.7322, 25.13, 3.0], ['μ', 6.3827, 22.51, 2.9], ['η', 6.2479, 22.51, 3.3],
@@ -54,7 +51,6 @@ const CATALOG = [
   },
   {
     name: 'Cáncer',
-    range: '21 jun – 22 jul',
     stars: [
       ['β', 8.2753, 9.19, 3.5], ['δ', 8.7448, 18.15, 3.9], ['γ', 8.7215, 21.47, 4.7],
       ['α', 8.9747, 11.86, 4.3], ['ι', 8.7783, 28.76, 4.0],
@@ -64,7 +60,6 @@ const CATALOG = [
   },
   {
     name: 'Leo',
-    range: '23 jul – 22 ago',
     stars: [
       ['α', 10.1395, 11.97, 1.4], ['η', 10.1222, 16.76, 3.5], ['γ', 10.3329, 19.84, 2.0],
       ['ζ', 10.2781, 23.42, 3.4], ['μ', 9.8794, 26.01, 3.9], ['ε', 9.7642, 23.77, 3.0],
@@ -78,7 +73,6 @@ const CATALOG = [
   },
   {
     name: 'Virgo',
-    range: '23 ago – 22 sep',
     stars: [
       ['α', 13.4199, -11.16, 1.0], ['γ', 12.6944, -1.45, 2.7], ['δ', 12.9267, 3.40, 3.4],
       ['ε', 13.0364, 10.96, 2.8], ['β', 11.8449, 1.76, 3.6], ['η', 12.3317, -0.67, 3.9],
@@ -94,7 +88,6 @@ const CATALOG = [
   },
   {
     name: 'Libra',
-    range: '23 sep – 22 oct',
     stars: [
       ['α', 14.8479, -16.04, 2.8], ['β', 15.2834, -9.38, 2.6], ['γ', 15.5922, -14.79, 3.9],
       ['σ', 15.0678, -25.28, 3.3], ['υ', 15.6170, -28.14, 3.6], ['τ', 15.6444, -29.78, 3.7],
@@ -104,7 +97,6 @@ const CATALOG = [
   },
   {
     name: 'Escorpio',
-    range: '23 oct – 21 nov',
     stars: [
       ['α', 16.4901, -26.43, 1.0], ['β', 16.0907, -19.81, 2.6], ['δ', 16.0056, -22.62, 2.3],
       ['π', 15.9808, -26.11, 2.9], ['ρ', 15.9481, -29.21, 3.9], ['σ', 16.3531, -25.59, 2.9],
@@ -122,7 +114,6 @@ const CATALOG = [
   },
   {
     name: 'Sagitario',
-    range: '22 nov – 21 dic',
     stars: [
       ['ε', 18.4029, -34.38, 1.8], ['δ', 18.3499, -29.83, 2.7], ['λ', 18.4661, -25.42, 2.8],
       ['γ', 18.0968, -30.42, 3.0], ['φ', 18.7609, -26.99, 3.2], ['σ', 18.9211, -26.30, 2.1],
@@ -138,7 +129,6 @@ const CATALOG = [
   },
   {
     name: 'Capricornio',
-    range: '22 dic – 19 ene',
     stars: [
       ['α', 20.3009, -12.54, 3.6], ['β', 20.3502, -14.78, 3.1], ['ψ', 20.7683, -25.27, 4.1],
       ['ω', 20.8636, -26.92, 4.1], ['θ', 21.0991, -17.23, 4.1], ['ζ', 21.4446, -22.41, 3.7],
@@ -152,7 +142,6 @@ const CATALOG = [
   },
   {
     name: 'Acuario',
-    range: '20 ene – 18 feb',
     stars: [
       ['β', 21.5260, -5.57, 2.9], ['α', 22.0964, -0.32, 2.9], ['δ', 22.9108, -15.82, 3.3],
       ['ε', 20.7947, -9.50, 3.8], ['γ', 22.3608, -1.39, 3.8], ['ζ', 22.4806, -0.02, 3.7],
@@ -170,7 +159,6 @@ const CATALOG = [
   },
   {
     name: 'Piscis',
-    range: '19 feb – 20 mar',
     stars: [
       ['η', 1.5247, 15.35, 3.6], ['α', 2.0341, 2.76, 3.8], ['γ', 23.2862, 3.28, 3.7],
       ['κ', 23.4489, 1.26, 4.9], ['λ', 23.7007, 1.78, 4.5], ['ι', 23.6658, 5.63, 4.1],
@@ -333,7 +321,6 @@ function build(c) {
   const center = normalize(vecs.reduce((s, v) => s.map((x, i) => x + v[i]), [0, 0, 0]));
   return {
     name: c.name,
-    range: c.range,
     scale: c.scale ?? 1,
     ...eclipticOf(center),
     stars: project(vecs, center),
@@ -370,29 +357,6 @@ export const OTHERS = OTHER_CATALOG.map(c => {
   return { ...b, angle: displayAngle(b.lon) };
 });
 
-// Día del año del equinoccio de marzo (21 de marzo ≈ día 80)
-export const MARCH_EQUINOX_DAY = 80;
-
-// Longitud eclíptica del Sol [0,360) para un día del año (1-365)
-export function sunLongitude(dayOfYear) {
-  return ((((dayOfYear - MARCH_EQUINOX_DAY) % 365) + 365) % 365) * (360 / 365);
-}
-
 export function signIndexForLongitude(lambda) {
   return Math.floor(((lambda % 360) + 360) % 360 / 30) % 12;
-}
-
-const MONTHS = [
-  ['enero', 31], ['febrero', 28], ['marzo', 31], ['abril', 30],
-  ['mayo', 31], ['junio', 30], ['julio', 31], ['agosto', 31],
-  ['septiembre', 30], ['octubre', 31], ['noviembre', 30], ['diciembre', 31],
-];
-
-export function dayToDate(dayOfYear) {
-  let d = dayOfYear;
-  for (const [name, len] of MONTHS) {
-    if (d <= len) return `${d} de ${name}`;
-    d -= len;
-  }
-  return '31 de diciembre';
 }

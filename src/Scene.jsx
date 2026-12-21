@@ -2,12 +2,16 @@ import { useEffect, useMemo, useRef } from 'react';
 import { Canvas, useFrame, useThree } from '@react-three/fiber';
 import { OrbitControls, Billboard } from '@react-three/drei';
 import * as THREE from 'three';
-import { ZODIAC, OTHERS, sunLongitude, signIndexForLongitude } from './constellations.js';
-import { makeEarthTextures, makeGlowTexture, makeStarGlowTexture, makeDotTexture, makeTextSprite } from './textures.js';
+import { ZODIAC, OTHERS } from './constellations.js';
+import { DAY_MS } from './sky.js';
+import { makeEarthTextures, makeMoonTexture, makeGlowTexture, makeStarGlowTexture, makeDotTexture, makeTextSprite } from './textures.js';
 
 const RING = 88;       // radio del cinturón zodiacal
 const ORBIT = 36;      // radio de la órbita terrestre
 const EARTH_R = 3.9;   // radio de la Tierra
+const MOON_ORBIT = 12;
+const MOON_R = 2.2;
+const MOON_COLOR = '#65bcff';
 const SUN_R = 9;
 const FIG_SCALE = 9.1; // escala de las figuras de constelación
 const DEG = Math.PI / 180;
@@ -81,7 +85,7 @@ function Sun() {
   );
 }
 
-function Earth({ day, tiltVisible }) {
+function Earth({ position, tiltVisible }) {
   const ref = useRef();
   const tilt = useRef();
   const [axis, tiltFade] = useFade(tiltVisible);
@@ -109,16 +113,13 @@ function Earth({ day, tiltVisible }) {
     };
     return m;
   }, [dayTex, nightTex, sunDirView]);
-  const lambda = (sunLongitude(day) + 180) * DEG; // Tierra opuesta al signo visible
-  const x = Math.cos(lambda) * ORBIT;
-  const z = Math.sin(lambda) * ORBIT;
   useFrame(({ camera }, dt) => {
     if (ref.current) ref.current.rotation.y += dt * 0.6;
     if (tilt.current) tilt.current.rotation.x = AXIS_TILT * tiltFade.current;
-    sunDirView.value.set(-x, 0, -z).transformDirection(camera.matrixWorldInverse);
+    sunDirView.value.copy(position).negate().transformDirection(camera.matrixWorldInverse);
   });
   return (
-    <group position={[x, 0, z]}>
+    <group position={position}>
       <group ref={tilt}>
         <mesh ref={ref} material={material}>
           <sphereGeometry args={[EARTH_R, 32, 32]} />
@@ -134,39 +135,43 @@ function Earth({ day, tiltVisible }) {
   );
 }
 
-function SightArrow({ day }) {
-  const shaft = useRef();
-  const head = useRef();
-  const lambda = (sunLongitude(day) + 180) * DEG;
-  const earthPos = new THREE.Vector3(Math.cos(lambda) * ORBIT, 0, Math.sin(lambda) * ORBIT);
-  const dir = earthPos.clone().negate().normalize(); // Tierra → Sol → anillo
-  const headLen = 7;
-  const end = earthPos.clone().addScaledVector(dir, ORBIT + RING - 6);
-  const shaftStart = earthPos.clone().addScaledVector(dir, EARTH_R + 0.4);
-  const shaftLen = end.clone().sub(shaftStart).length() - headLen;
-  const quat = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir);
-
-  useFrame(() => {
-    if (shaft.current) {
-      shaft.current.position.copy(shaftStart).addScaledVector(dir, shaftLen / 2);
-      shaft.current.quaternion.copy(quat);
-      shaft.current.scale.y = shaftLen;
-    }
-    if (head.current) {
-      head.current.position.copy(end).addScaledVector(dir, -headLen / 2);
-      head.current.quaternion.copy(quat);
-    }
-  });
-
+function Moon({ earth, position }) {
+  const texture = useMemo(() => makeMoonTexture(), []);
+  const glow = useMemo(() => makeStarGlowTexture(MOON_COLOR), []);
+  const orbit = useMemo(() => new THREE.BufferGeometry().setFromPoints(circlePoints(MOON_ORBIT)), []);
   return (
-    <group>
-      <mesh ref={shaft} position={shaftStart.clone().addScaledVector(dir, shaftLen / 2)} quaternion={quat} scale={[1, shaftLen, 1]}>
-        <cylinderGeometry args={[0.35, 0.35, 1, 10, 1, true]} />
-        <meshBasicMaterial color="#d23bd2" />
+    <>
+      <lineLoop position={earth} geometry={orbit}>
+        <lineBasicMaterial color={MOON_COLOR} transparent opacity={0.45} />
+      </lineLoop>
+      <group position={position}>
+        <mesh>
+          <sphereGeometry args={[MOON_R, 32, 32]} />
+          <meshStandardMaterial map={texture} emissive="#657899" emissiveMap={texture} roughness={1} />
+        </mesh>
+        <sprite scale={[11, 11, 1]}>
+          <spriteMaterial map={glow} transparent blending={THREE.AdditiveBlending} depthWrite={false} />
+        </sprite>
+      </group>
+    </>
+  );
+}
+
+function SightArrow({ origin, radius, end, color, tip }) {
+  const dir = end.clone().sub(origin);
+  const headLen = 7;
+  const start = radius + 0.4;
+  const shaftLen = dir.length() - start - headLen;
+  const quat = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir.normalize());
+  return (
+    <group position={origin} quaternion={quat}>
+      <mesh position-y={start + shaftLen / 2} scale-y={shaftLen}>
+        <cylinderGeometry args={[0.44, 0.44, 1, 10, 1, true]} />
+        <meshBasicMaterial color={color} />
       </mesh>
-      <mesh ref={head} position={end.clone().addScaledVector(dir, -headLen / 2)} quaternion={quat}>
+      <mesh position-y={start + shaftLen + headLen / 2}>
         <coneGeometry args={[1.6, headLen, 14]} />
-        <meshBasicMaterial color="#ff5cf0" />
+        <meshBasicMaterial color={tip} />
       </mesh>
     </group>
   );
@@ -212,7 +217,8 @@ const THEMES = {
   other: { line: '#4fbfa8', lineOpacity: 0.6, star: '#d4fff4', title: '#7fdcc8' },
 };
 
-function ConstellationFigure({ c, position, active = false, theme = THEMES.zodiac }) {
+function ConstellationFigure({ c, position, solar = false, lunar = false, theme = THEMES.zodiac }) {
+  const active = solar || lunar;
   const baseScale = FIG_SCALE * c.scale;
   const { lineGeo, pointGeos } = useMemo(() => {
     const linePts = [];
@@ -240,10 +246,11 @@ function ConstellationFigure({ c, position, active = false, theme = THEMES.zodia
     () => ({
       idle: makeTextSprite(c.name, { color: theme.title, italic: false }),
       active: makeTextSprite(c.name, { color: '#ff8ef2', italic: false }),
+      lunar: makeTextSprite(c.name, { color: MOON_COLOR, italic: false }),
     }),
     [c.name, theme.title]
   );
-  const titleTex = active ? titles.active : titles.idle;
+  const titleTex = solar ? titles.active : lunar ? titles.lunar : titles.idle;
   const titleH = active ? 4.8 : 3.8;
   const group = useRef();
   const title = useRef();
@@ -263,7 +270,7 @@ function ConstellationFigure({ c, position, active = false, theme = THEMES.zodia
     }
   });
 
-  const lineColor = active ? '#ff5cf0' : theme.line;
+  const lineColor = lunar ? MOON_COLOR : solar ? '#ff5cf0' : theme.line;
   const starColor = active ? '#ffffff' : theme.star;
 
   return (
@@ -324,7 +331,18 @@ function OtherConstellation({ c, visible }) {
   );
 }
 
-function EclipticBand() {
+function SignSector({ index, color }) {
+  return (
+    <group rotation-y={-index * 30 * DEG}>
+      <mesh rotation-x={Math.PI / 2}>
+        <ringGeometry args={[RING - 15, RING + 15, 24, 1, 0, 30 * DEG]} />
+        <meshBasicMaterial color={color} transparent opacity={0.12} side={THREE.DoubleSide} depthWrite={false} />
+      </mesh>
+    </group>
+  );
+}
+
+function EclipticBand({ solarSign, lunarSign }) {
   const inner = useMemo(() => circlePoints(RING - 15), []);
   const outer = useMemo(() => circlePoints(RING + 15), []);
   const orbit = useMemo(() => circlePoints(ORBIT), []);
@@ -346,6 +364,8 @@ function EclipticBand() {
         <ringGeometry args={[RING - 15, RING + 15, 128]} />
         <meshBasicMaterial color="#1a2b66" transparent opacity={0.18} side={THREE.DoubleSide} depthWrite={false} />
       </mesh>
+      <SignSector index={solarSign} color="#ff5cf0" />
+      <SignSector index={lunarSign} color={MOON_COLOR} />
       <lineLoop>
         <bufferGeometry>
           <bufferAttribute attach="attributes-position" args={[new Float32Array(orbit.flatMap(p => [p.x, p.y, p.z])), 3]} />
@@ -382,44 +402,55 @@ function EclipticLabel() {
   );
 }
 
-function Animator({ playing, speed, setDay }) {
+function Animator({ playing, speed, setTime }) {
   useFrame((_, dt) => {
-    if (playing) setDay(d => ((d - 1 + dt * speed) % 365) + 1);
+    if (playing) setTime(t => t + dt * speed * DAY_MS);
   });
   return null;
 }
 
 const FIT_RADIUS = RING + 26;
-const SUN_SCREEN_Y = 0.3;
 
-function ZenithControls() {
+function ZenithControls({ panel }) {
   const controls = useRef();
+  const lastFit = useRef();
   const camera = useThree(state => state.camera);
   const size = useThree(state => state.size);
 
   useEffect(() => {
-    const verticalHalf = Math.tan((camera.fov * DEG) / 2);
-    const horizontalHalf = verticalHalf * (size.width / size.height);
-    const verticalRoom = Math.min(SUN_SCREEN_Y, 1 - SUN_SCREEN_Y);
-    const distance = Math.max(
-      FIT_RADIUS / horizontalHalf,
-      FIT_RADIUS / (2 * verticalRoom * verticalHalf)
-    ) * 1.02;
-    const visibleHalfHeight = distance * verticalHalf;
-    const lift = (0.5 - SUN_SCREEN_Y) * 2 * visibleHalfHeight;
-
-    camera.position.set(0, distance, lift);
-    if (controls.current) {
-      controls.current.target.set(0, 0, lift);
+    // Centrar el Sol en el espacio libre sin cambiar el pivote de la cámara.
+    const fit = () => {
+      if (!controls.current) return;
+      const { width, height } = panel?.parentElement?.getBoundingClientRect() ?? size;
+      const rect = panel?.getBoundingClientRect();
+      const bottom = panel && getComputedStyle(panel).getPropertyValue('--dock').trim() === 'bottom';
+      const leftInset = rect && !bottom ? rect.right : 0;
+      const bottomInset = rect && bottom ? height - rect.top : 0;
+      const room = Math.min(width - leftInset, height - bottomInset);
+      const distance = FIT_RADIUS * height / (room * Math.tan(camera.fov * DEG / 2));
+      camera.setViewOffset(width, height, -leftInset / 2, bottomInset / 2, width, height);
+      const target = controls.current.target;
+      const zoom = lastFit.current ? camera.position.distanceTo(target) / lastFit.current : 1;
+      camera.position.sub(target).setLength(distance * zoom).add(target);
+      lastFit.current = distance;
       controls.current.update();
-    }
-  }, [camera, size]);
+    };
+    fit();
+    const observer = new ResizeObserver(fit);
+    if (panel) observer.observe(panel);
+    return () => observer.disconnect();
+  }, [camera, size, panel]);
 
-  return <OrbitControls ref={controls} enableDamping dampingFactor={0.08} maxDistance={700} minDistance={60} />;
+  return <OrbitControls ref={controls} enableDamping dampingFactor={0.08} maxDistance={1400} minDistance={60} />;
 }
 
-export default function Scene({ day, playing, speed, setDay, othersVisible, tiltVisible }) {
-  const activeIdx = signIndexForLongitude(sunLongitude(day));
+function radial(longitude, distance) {
+  return new THREE.Vector3(Math.cos(longitude * DEG) * distance, 0, Math.sin(longitude * DEG) * distance);
+}
+
+export default function Scene({ sky, playing, speed, setTime, othersVisible, tiltVisible, panel }) {
+  const earth = radial(sky.sun, -ORBIT);
+  const moon = radial(sky.moon, MOON_ORBIT).add(earth);
   const bg = useMemo(() => starField(), []);
 
   return (
@@ -429,9 +460,11 @@ export default function Scene({ day, playing, speed, setDay, othersVisible, tilt
         <pointsMaterial color="#9db2e8" size={1.1} sizeAttenuation={false} transparent opacity={0.8} />
       </points>
       <Sun />
-      <Earth day={day} tiltVisible={tiltVisible} />
-      <SightArrow day={day} />
-      <EclipticBand />
+      <Earth position={earth} tiltVisible={tiltVisible} />
+      <Moon earth={earth} position={moon} />
+      <SightArrow origin={earth} radius={EARTH_R} end={radial(sky.sun, RING - 6)} color="#d23bd2" tip="#ff5cf0" />
+      <SightArrow origin={moon} radius={MOON_R} end={radial(sky.moon, RING - 6)} color="#319bff" tip={MOON_COLOR} />
+      <EclipticBand solarSign={sky.solarSign} lunarSign={sky.lunarSign} />
       <CelestialEquator visible={tiltVisible} />
       <EclipticLabel />
       {ZODIAC.map((c, i) => (
@@ -439,14 +472,15 @@ export default function Scene({ day, playing, speed, setDay, othersVisible, tilt
           key={c.name}
           c={c}
           position={[Math.cos(c.angle * DEG) * RING, 0, Math.sin(c.angle * DEG) * RING]}
-          active={i === activeIdx}
+          solar={i === sky.solarSign}
+          lunar={i === sky.lunarSign}
         />
       ))}
       {OTHERS.map(c => (
         <OtherConstellation key={c.name} c={c} visible={othersVisible} />
       ))}
-      <Animator playing={playing} speed={speed} setDay={setDay} />
-      <ZenithControls />
+      <Animator playing={playing} speed={speed} setTime={setTime} />
+      <ZenithControls panel={panel} />
     </Canvas>
   );
 }

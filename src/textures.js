@@ -227,6 +227,29 @@ export function makeEarthTextures() {
   return { day: dayTex, night: nightTex };
 }
 
+export function makeMoonTexture() {
+  const canvas = document.createElement('canvas');
+  canvas.width = 512;
+  canvas.height = 256;
+  const ctx = canvas.getContext('2d');
+  ctx.fillStyle = '#ebf2ff';
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+  for (let i = 0; i < 320; i++) {
+    const x = Math.random() * canvas.width;
+    const y = Math.random() * canvas.height;
+    const r = 1 + 18 * Math.random() ** 4;
+    ctx.fillStyle = 'rgba(85, 100, 138, 0.28)';
+    ctx.strokeStyle = 'rgba(255, 255, 255, 0.7)';
+    ctx.beginPath();
+    ctx.arc(x, y, r, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+  }
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
+
 // Sprite de texto (etiquetas 3D)
 export function makeTextSprite(text, { color = '#d84bd8', fontSize = 44, italic = true } = {}) {
   const c = document.createElement('canvas');

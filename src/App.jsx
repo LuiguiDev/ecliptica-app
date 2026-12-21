@@ -1,7 +1,8 @@
 import { useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
 import Scene from './Scene.jsx';
-import { ZODIAC, MARCH_EQUINOX_DAY, sunLongitude, signIndexForLongitude, dayToDate } from './constellations.js';
+import { SkyPanels } from './SkyPanels.jsx';
+import { skyAt } from './sky.js';
 import { useAmbientMusic } from './music.js';
 
 function EyeIcon({ slashed = false }) {
@@ -103,56 +104,66 @@ const MUSIC_SUBTITLES = {
   error: 'No disponible, toca para reintentar',
 };
 
-const MONTHS = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'];
-const MONTH_DAYS = [31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];
-// Equinoccios y solsticios (longitud solar 0°, 90°, 180° y 270°) en unidades de la regla
-const SEASON_MARKS = [0, 1, 2, 3].map(k => MARCH_EQUINOX_DAY - 1 + (k * 365) / 4);
+const SIGN_PANELS = ['solar', 'lunar'];
 
-// Regla del año: marcas semanales y mensuales en unidades de día (viewBox 365).
-// Las de la izquierda del pulgar van en acento y la regla funciona como progreso.
-function YearRuler({ progress, seasons }) {
-  const bounds = [0];
-  for (const d of MONTH_DAYS) bounds.push(bounds[bounds.length - 1] + d);
-  const major = new Set(bounds.slice(1, 12));
-  const minor = [];
-  for (let x = 7; x < 365; x += 7) if (!major.has(x)) minor.push(x);
-  const accent = '#f089e2';
-  // El pulgar (4 px) recorre 4 px menos que el ancho del input: su centro va de 2 a W-2.
-  // Compensamos desplazando cada marca 2·(1 − d/365) unidades para que tocar la marca
-  // de un día seleccione ese día en cualquier ancho de pantalla.
-  const pos = x => x + 2 * (1 - x / 365);
-  const tick = (x, h, color, opacity) => (
-    <line key={`${x}-${h}`} x1={pos(x)} x2={pos(x)} y1={36 - h} y2={36} stroke={color} strokeOpacity={opacity} strokeWidth={1} vector-effect="non-scaling-stroke" />
-  );
-  return (
-    <svg className="ruler" viewBox="0 0 367 36" preserveAspectRatio="none" aria-hidden="true">
-      {minor.map(x => tick(x, 8, '#ffffff', 0.28))}
-      {bounds.slice(1).map(x => tick(x, 18, '#ffffff', 0.65))}
-      <g>
-        {minor.filter(x => x <= progress).map(x => tick(x, 8, accent, 0.9))}
-        {bounds.slice(1).filter(x => x <= progress).map(x => tick(x, 18, accent, 0.9))}
-      </g>
-      {seasons && SEASON_MARKS.map(x => tick(x, 30, '#7fe7ff', 1))}
-    </svg>
-  );
+function usePanelSwipe() {
+  const [slide, setSlide] = useState(0);
+  const [offset, setOffset] = useState(0);
+  const start = useRef(null);
+  const move = step => setSlide(i => Math.max(0, Math.min(i + step, SIGN_PANELS.length - 1)));
+
+  const handlers = {
+    onPointerDown(e) {
+      // El control donde empieza el gesto conserva el arrastre hasta soltarlo.
+      if (!e.isPrimary || e.button !== 0 || e.target.closest('input, button, label')) return;
+      start.current = { id: e.pointerId, x: e.clientX, y: e.clientY };
+      e.currentTarget.setPointerCapture(e.pointerId);
+    },
+    onPointerMove(e) {
+      if (start.current?.id !== e.pointerId) return;
+      const dx = e.clientX - start.current.x;
+      const atEdge = (slide === 0 && dx > 0) || (slide === SIGN_PANELS.length - 1 && dx < 0);
+      const width = e.currentTarget.clientWidth;
+      setOffset(atEdge ? 0 : Math.sign(dx) * Math.min(Math.abs(dx), width));
+    },
+    onPointerUp(e) {
+      if (start.current?.id !== e.pointerId) return;
+      const dx = e.clientX - start.current.x;
+      const dy = e.clientY - start.current.y;
+      if (Math.abs(dx) > 36 && Math.abs(dx) > Math.abs(dy)) move(-Math.sign(dx));
+      start.current = null;
+      setOffset(0);
+    },
+    onLostPointerCapture(e) {
+      if (start.current?.id !== e.pointerId) return;
+      start.current = null;
+      setOffset(0);
+    },
+  };
+  return { slide, offset, handlers, move };
 }
 
 export default function App() {
-  const [day, setDay] = useState(1); // 1 de enero
+  const [time, setTime] = useState(() => Date.UTC(new Date().getUTCFullYear(), 0, 1));
   const [playing, setPlaying] = useState(true);
   const [speed, setSpeed] = useState(5); // días por segundo
   const [uiVisible, setUiVisible] = useState(true);
+  const [panel, setPanel] = useState(null);
   const [othersVisible, setOthersVisible] = useState(true);
   const [tiltVisible, setTiltVisible] = useState(false);
-  const [view, setView] = useState('main'); // 'main' | 'menu'
+  const [view, setView] = useState('main'); // 'main' | 'menu' | 'date'
+  const { slide, offset, handlers, move } = usePanelSwipe();
   const music = useAmbientMusic();
   const layersBtn = useRef(null);
   const closeBtn = useRef(null);
+  const dateBtn = useRef(null);
+  const dateInput = useRef(null);
 
-  const sign = ZODIAC[signIndexForLongitude(sunLongitude(day))];
+  const date = new Date(time);
+  const sky = skyAt(date);
   const musicPlaying = music.status === 'playing';
 
-  // Ambas vistas comparten celda en el panel para que su alto no salte; la
+  // Las vistas comparten celda en el panel para que su alto no salte; la
   // inactiva queda oculta e inerte, así que el foco se mueve tras el cambio.
   const switchView = (next, focusRef) => {
     flushSync(() => setView(next));
@@ -162,16 +173,24 @@ export default function App() {
     music.prefetch().catch(() => {});
     switchView('menu', closeBtn);
   };
+  const closeDate = () => switchView('main', dateBtn);
+  const applyDate = e => {
+    e.preventDefault();
+    const { calendar, clock } = e.currentTarget.elements;
+    setPlaying(false);
+    setTime(calendar.valueAsNumber + clock.valueAsNumber);
+    closeDate();
+  };
 
   return (
     <div className="app">
-      <Scene day={day} playing={playing} speed={speed} setDay={setDay} othersVisible={othersVisible} tiltVisible={tiltVisible} />
+      <Scene sky={sky} playing={playing && view !== 'date'} speed={speed} setTime={setTime} othersVisible={othersVisible} tiltVisible={tiltVisible} panel={panel} />
 
       {uiVisible ? (
-        <div className="panel">
+        <div className="panel" ref={setPanel} {...(view === 'main' ? handlers : {})}>
           <div className={`panel-view${view === 'main' ? '' : ' is-hidden'}`} inert={view !== 'main'}>
             <div className="panel-top">
-              <h1>El movimiento<br />aparente del Sol</h1>
+              <h1>Sol y Luna<br />en la eclíptica</h1>
               <div className="panel-actions">
                 <button
                   type="button"
@@ -204,38 +223,35 @@ export default function App() {
               </div>
             </div>
 
-            <div className="current-sign">
-              <span className="sign-name">{sign.name}</span>
-              <span className="sign-range">{sign.range}</span>
-            </div>
-
-            <div className="control">
-              <div className="date-row">
-                <span>Fecha</span>
-                <b>{dayToDate(Math.floor(day))}</b>
+            <div
+              className={`sky-carousel${offset ? ' is-dragging' : ''}`}
+              role="region" aria-roledescription="carrusel" tabIndex={0}
+              aria-label={`Signo ${SIGN_PANELS[slide]}, ${slide + 1} de ${SIGN_PANELS.length}`}
+              aria-keyshortcuts="ArrowLeft ArrowRight"
+              onKeyDown={e => {
+                if (e.target !== e.currentTarget) return;
+                if (e.key === 'ArrowRight') move(1);
+                if (e.key === 'ArrowLeft') move(-1);
+              }}
+            >
+              <div className="slide-track" style={{ transform: `translateX(calc(-${slide * 100}% + ${offset}px))` }}>
+                <SkyPanels date={date} sky={sky} tiltVisible={tiltVisible} setTime={setTime}
+                  pause={() => setPlaying(false)} active={SIGN_PANELS[slide]} />
               </div>
-              <div className="date-slider">
-                <div className="ruler-track">
-                  <input
-                    type="range"
-                    min="1"
-                    max="365"
-                    step="1"
-                    value={Math.floor(day)}
-                    aria-label="Día del año"
-                    onPointerDown={() => setPlaying(false)}
-                    onChange={e => {
-                      setPlaying(false);
-                      setDay(Number(e.target.value));
-                    }}
-                  />
-                  <YearRuler progress={Math.floor(day) - 1} seasons={tiltVisible} />
-                </div>
-                <div className="months" aria-hidden="true">
-                  {MONTHS.map(m => <span key={m}>{m}</span>)}
-                </div>
+              <div className="slide-dots" aria-hidden="true">
+                {SIGN_PANELS.map((name, i) => (
+                  <span key={name} className={`${name}${i === slide ? ' is-current' : ''}`} />
+                ))}
               </div>
             </div>
+            <button
+              type="button"
+              className="date-link"
+              ref={dateBtn}
+              onClick={() => switchView('date', dateInput)}
+            >
+              seleccionar fecha y hora exactas
+            </button>
 
             <div className="control row speed-row">
               <label>
@@ -253,6 +269,28 @@ export default function App() {
 
             <p className="hint">Arrastra para rotar la vista · rueda para acercar</p>
           </div>
+
+          {view === 'date' && (
+            <form className="panel-view date-view" onSubmit={applyDate}
+              onKeyDown={e => { if (e.key === 'Escape') closeDate(); }}>
+              <div className="panel-top">
+                <h2>Fecha y hora exactas</h2>
+                <button type="button" className="icon-btn" aria-label="Cancelar" onClick={closeDate}>
+                  <CloseIcon />
+                </button>
+              </div>
+              <label>
+                Fecha
+                <input ref={dateInput} type="date" name="calendar" required min="1000-01-01" max="9999-12-31"
+                  defaultValue={date.toISOString().slice(0, 10)} />
+              </label>
+              <label>
+                Hora UTC
+                <input type="time" name="clock" required defaultValue={date.toISOString().slice(11, 16)} />
+              </label>
+              <button type="submit">Aplicar</button>
+            </form>
+          )}
 
           <div className={`panel-view menu-view${view === 'menu' ? '' : ' is-hidden'}`} inert={view !== 'menu'}>
             <div className="panel-top">
