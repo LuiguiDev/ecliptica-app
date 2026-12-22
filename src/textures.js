@@ -81,6 +81,19 @@ export const CONTINENTS = [
   ],
 ];
 
+// La Antártida va aparte porque se pinta de hielo y no lleva luces de ciudad.
+const ANTARCTICA = [
+  [-180, -78], [-165, -78], [-158, -77], [-150, -76], [-140, -75], [-130, -74],
+  [-115, -74], [-103, -73], [-90, -73], [-80, -73], [-75, -71], [-68, -68],
+  [-66, -66], [-61, -64], [-57, -63], [-60, -65], [-63, -68], [-61, -72],
+  [-61, -75], [-50, -77], [-38, -78], [-30, -76], [-25, -74], [-18, -72],
+  [-11, -71], [0, -70], [12, -70], [25, -70], [33, -69], [40, -69],
+  [50, -67], [57, -66], [65, -67], [69, -69], [73, -70], [78, -68],
+  [88, -66], [100, -66], [112, -66], [125, -66], [135, -66], [145, -67],
+  [155, -69], [165, -70], [171, -72], [169, -75], [165, -77], [172, -78],
+  [180, -78], [180, -90], [-180, -90],
+];
+
 // Zonas rurales o de baja población: polígonos [lon, lat] con un factor de
 // supresión de luces (0 = sin efecto, 1 = totalmente apagadas).
 const RURAL_ZONES = [
@@ -147,8 +160,7 @@ export function makeEarthTextures() {
   const dctx = day.getContext('2d');
   dctx.fillStyle = '#1a4f9c';
   dctx.fillRect(0, 0, w, h);
-  dctx.fillStyle = '#2e7d32';
-  for (const poly of CONTINENTS) {
+  const fillPolygon = poly => {
     dctx.beginPath();
     poly.forEach(([lon, lat], i) => {
       const [x, y] = toXY(lon, lat, w, h);
@@ -157,10 +169,12 @@ export function makeEarthTextures() {
     });
     dctx.closePath();
     dctx.fill();
-  }
+  };
+  dctx.fillStyle = '#2e7d32';
+  CONTINENTS.forEach(fillPolygon);
   dctx.fillStyle = '#e8f4ff';
   dctx.fillRect(0, 0, w, 28);
-  dctx.fillRect(0, h - 28, w, 28);
+  fillPolygon(ANTARCTICA);
 
   const night = document.createElement('canvas');
   night.width = w; night.height = h;
@@ -227,24 +241,90 @@ export function makeEarthTextures() {
   return { day: dayTex, night: nightTex };
 }
 
+// Mares lunares como círculos [lon, lat, radio] en grados; los alargados se
+// componen de varios.
+export const MARIA = [
+  [-57, 30, 13], [-58, 14, 15], [-48, 2, 13], [-45, 42, 9], // Oceanus Procellarum
+  [-16, 33, 18],  // Imbrium
+  [17, 28, 11],   // Serenitatis
+  [31, 9, 14],    // Tranquillitatis
+  [59, 17, 8],    // Crisium
+  [51, -8, 11],   // Fecunditatis
+  [35, -15, 6],   // Nectaris
+  [-17, -21, 11], // Nubium
+  [-23, -10, 7],  // Cognitum
+  [-39, -24, 7],  // Humorum
+  [4, 13, 4],     // Vaporum
+  [-36, 56, 4], [-28, 57, 4], [-20, 58, 4], [-12, 58, 4], [-4, 58, 4], // Frigoris
+  [4, 57, 4], [12, 57, 4], [20, 56, 4], [28, 55, 4],
+  [87, 1, 6],     // Smythii
+  [86, 13, 5],    // Marginis
+  [-93, -19, 5],  // Orientale
+  [148, 27, 5],   // Moscoviense
+  [164, -34, 5],  // Ingenii
+];
+
+// Cráteres jóvenes de material claro: Tycho, Copernicus, Kepler y Aristarchus
+export const BRIGHT_CRATERS = [[-11, -43, 9], [-20, 10, 5], [-38, 8, 4], [-47, 24, 4]];
+
+// Círculo sobre la esfera, trazado fila a fila en la proyección
+// equirectangular para que no se deforme cerca de los polos.
+function fillCap(ctx, lon, lat, r) {
+  const { width: w, height: h } = ctx.canvas;
+  const { sin, cos, acos, PI } = Math;
+  const rad = PI / 180;
+  const last = Math.min(h, ((90 - lat + r) / 180) * h);
+  for (let y = Math.max(0, Math.floor(((90 - lat - r) / 180) * h)); y < last; y++) {
+    const rowLat = 90 - ((y + 0.5) / h) * 180;
+    const c = (cos(r * rad) - sin(lat * rad) * sin(rowLat * rad)) / (cos(lat * rad) * cos(rowLat * rad));
+    if (c >= 1) continue;
+    const half = c <= -1 ? 180 : acos(c) / rad;
+    const [x] = toXY(lon - half, 0, w, h);
+    for (const wrap of [-w, 0, w]) ctx.fillRect(x + wrap, y, (half / 180) * w, 1);
+  }
+}
+
+// Mancha de borde suave a partir de círculos concéntricos
+const SOFT_STEPS = [1.15, 1.06, 0.97, 0.88, 0.79, 0.7];
+function softCap(ctx, lon, lat, r) {
+  for (const k of SOFT_STEPS) fillCap(ctx, lon, lat, r * k);
+}
+
 export function makeMoonTexture() {
   const canvas = document.createElement('canvas');
   canvas.width = 512;
   canvas.height = 256;
   const ctx = canvas.getContext('2d');
-  ctx.fillStyle = '#ebf2ff';
+  ctx.fillStyle = '#e4e7f0'; // algo frío: la luz cálida del Sol lo deja en gris neutro
   ctx.fillRect(0, 0, canvas.width, canvas.height);
-  for (let i = 0; i < 320; i++) {
-    const x = Math.random() * canvas.width;
-    const y = Math.random() * canvas.height;
-    const r = 1 + 18 * Math.random() ** 4;
-    ctx.fillStyle = 'rgba(85, 100, 138, 0.28)';
-    ctx.strokeStyle = 'rgba(255, 255, 255, 0.7)';
-    ctx.beginPath();
-    ctx.arc(x, y, r, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.stroke();
+
+  ctx.fillStyle = 'rgba(70, 70, 78, 0.05)';
+  softCap(ctx, -169, -53, 34); // cuenca Polo Sur-Aitken
+
+  // Cada paso se traza opaco en una capa aparte para que los círculos solapados
+  // de un mismo mar se fundan en una sola mancha.
+  const layer = document.createElement('canvas');
+  layer.width = canvas.width;
+  layer.height = canvas.height;
+  const lctx = layer.getContext('2d');
+  lctx.fillStyle = '#46464e';
+  ctx.globalAlpha = 0.16;
+  for (const k of SOFT_STEPS) {
+    lctx.clearRect(0, 0, layer.width, layer.height);
+    for (const [lon, lat, r] of MARIA) fillCap(lctx, lon, lat, r * k);
+    ctx.drawImage(layer, 0, 0);
   }
+  ctx.globalAlpha = 1;
+
+  for (let i = 0; i < 420; i++) {
+    const lon = Math.random() * 360 - 180;
+    const lat = Math.asin(Math.random() * 2 - 1) * (180 / Math.PI);
+    ctx.fillStyle = `rgba(70, 70, 78, ${0.015 + 0.03 * Math.random()})`;
+    softCap(ctx, lon, lat, 1 + 6 * Math.random() ** 4);
+  }
+  ctx.fillStyle = 'rgba(255, 252, 244, 0.1)';
+  for (const crater of BRIGHT_CRATERS) softCap(ctx, ...crater);
+
   const tex = new THREE.CanvasTexture(canvas);
   tex.colorSpace = THREE.SRGBColorSpace;
   return tex;

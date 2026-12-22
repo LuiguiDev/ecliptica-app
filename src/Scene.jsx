@@ -80,48 +80,59 @@ function Sun() {
       <sprite scale={[26, 26, 1]}>
         <spriteMaterial map={glow2} transparent blending={THREE.AdditiveBlending} depthWrite={false} />
       </sprite>
-      <pointLight intensity={900} distance={0} decay={2} color="#fff3d0" />
+      {/* Sin atenuación: las distancias comprimidas de la escena harían que la
+          Luna recibiera mucha más luz en luna nueva que en luna llena. */}
+      <pointLight intensity={900 / (ORBIT - EARTH_R) ** 2} decay={0} color="#fff3d0" />
     </group>
   );
+}
+
+// Material cuya emisión se atenúa según `mask`: GLSL en función de `facing`, el
+// coseno del ángulo entre la normal de la superficie y la dirección al Sol.
+function useSunMaskedMaterial(position, mask, makeParams) {
+  const [material, sunDirView] = useMemo(() => {
+    const sunDir = { value: new THREE.Vector3(0, 0, 1) };
+    const m = new THREE.MeshStandardMaterial(makeParams());
+    m.onBeforeCompile = shader => {
+      shader.uniforms.uSunDirView = sunDir;
+      shader.fragmentShader = ('uniform vec3 uSunDirView;\n' + shader.fragmentShader)
+        .replace(
+          '#include <emissivemap_fragment>',
+          `#include <emissivemap_fragment>
+          float facing = dot(normalize(vNormal), normalize(uSunDirView));
+          totalEmissiveRadiance *= ${mask};`
+        );
+    };
+    // Sin clave propia, three reutilizaría el mismo programa para máscaras distintas.
+    m.customProgramCacheKey = () => mask;
+    return [m, sunDir];
+  }, [mask, makeParams]);
+  useFrame(({ camera }) => {
+    sunDirView.value.copy(position).negate().transformDirection(camera.matrixWorldInverse);
+  });
+  return material;
+}
+
+// Las luces de ciudad solo aparecen en el lado nocturno.
+const CITY_LIGHTS_MASK = '1.0 - smoothstep(-0.1, 0.2, facing)';
+function earthParams() {
+  const { day, night } = makeEarthTextures();
+  return { map: day, emissiveMap: night, emissive: '#ffffff', emissiveIntensity: 2.5, roughness: 0.9, metalness: 0 };
 }
 
 function Earth({ position, tiltVisible }) {
   const ref = useRef();
   const tilt = useRef();
   const [axis, tiltFade] = useFade(tiltVisible);
-  const { day: dayTex, night: nightTex } = useMemo(() => makeEarthTextures(), []);
-  const sunDirView = useMemo(() => ({ value: new THREE.Vector3(0, 0, 1) }), []);
-  const material = useMemo(() => {
-    const m = new THREE.MeshStandardMaterial({
-      map: dayTex,
-      emissiveMap: nightTex,
-      emissive: new THREE.Color('#ffffff'),
-      emissiveIntensity: 2.5,
-      roughness: 0.9,
-      metalness: 0,
-    });
-    // Las luces de ciudad solo aparecen en el lado nocturno: se atenúan según
-    // el ángulo entre la normal de la superficie y la dirección al Sol.
-    m.onBeforeCompile = shader => {
-      shader.uniforms.uSunDirView = sunDirView;
-      shader.fragmentShader = ('uniform vec3 uSunDirView;\n' + shader.fragmentShader)
-        .replace(
-          '#include <emissivemap_fragment>',
-          `#include <emissivemap_fragment>
-          totalEmissiveRadiance *= 1.0 - smoothstep(-0.1, 0.2, dot(normalize(vNormal), normalize(uSunDirView)));`
-        );
-    };
-    return m;
-  }, [dayTex, nightTex, sunDirView]);
-  useFrame(({ camera }, dt) => {
+  const material = useSunMaskedMaterial(position, CITY_LIGHTS_MASK, earthParams);
+  useFrame((_, dt) => {
     if (ref.current) ref.current.rotation.y += dt * 0.6;
     if (tilt.current) tilt.current.rotation.x = AXIS_TILT * tiltFade.current;
-    sunDirView.value.copy(position).negate().transformDirection(camera.matrixWorldInverse);
   });
   return (
     <group position={position}>
       <group ref={tilt}>
-        <mesh ref={ref} material={material}>
+        <mesh ref={ref} material={material} rotation-x={NORTH_DOWN}>
           <sphereGeometry args={[EARTH_R, 32, 32]} />
         </mesh>
         <group ref={axis}>
@@ -135,29 +146,35 @@ function Earth({ position, tiltVisible }) {
   );
 }
 
-function Moon({ earth, position }) {
-  const texture = useMemo(() => makeMoonTexture(), []);
+// El brillo azul de la Luna se limita al lado diurno.
+const MOONLIGHT_MASK = 'smoothstep(-0.05, 0.7, facing)';
+function moonParams() {
+  const texture = makeMoonTexture();
+  return { map: texture, emissiveMap: texture, emissive: MOON_COLOR, emissiveIntensity: 0.4, roughness: 1 };
+}
+
+// Rotación sincrónica: el meridiano 0 lunar apunta siempre a la Tierra. El halo
+// se desplaza hacia el Sol para realzar el lado iluminado.
+function Moon({ earth, position, longitude }) {
   const glow = useMemo(() => makeStarGlowTexture(MOON_COLOR), []);
+  const material = useSunMaskedMaterial(position, MOONLIGHT_MASK, moonParams);
   const orbit = useMemo(() => new THREE.BufferGeometry().setFromPoints(circlePoints(MOON_ORBIT)), []);
   return (
     <>
       <lineLoop position={earth} geometry={orbit}>
-        <lineBasicMaterial color={MOON_COLOR} transparent opacity={0.45} />
+        <lineBasicMaterial color="#b4b4c4" transparent opacity={0.3} />
       </lineLoop>
-      <group position={position}>
-        <mesh>
-          <sphereGeometry args={[MOON_R, 32, 32]} />
-          <meshStandardMaterial map={texture} emissive="#657899" emissiveMap={texture} roughness={1} />
-        </mesh>
-        <sprite scale={[11, 11, 1]}>
-          <spriteMaterial map={glow} transparent blending={THREE.AdditiveBlending} depthWrite={false} />
-        </sprite>
-      </group>
+      <mesh position={position} rotation={[NORTH_DOWN, longitude * DEG + Math.PI, 0]} material={material}>
+        <sphereGeometry args={[MOON_R, 32, 32]} />
+      </mesh>
+      <sprite position={position.clone().setLength(position.length() - 0.4 * MOON_R)} scale={[10, 10, 1]}>
+        <spriteMaterial map={glow} transparent opacity={0.9} blending={THREE.AdditiveBlending} depthWrite={false} />
+      </sprite>
     </>
   );
 }
 
-function SightArrow({ origin, radius, end, color, tip }) {
+function SightArrow({ origin, radius, end, color, tip, transparent = false }) {
   const dir = end.clone().sub(origin);
   const headLen = 7;
   const start = radius + 0.4;
@@ -167,11 +184,11 @@ function SightArrow({ origin, radius, end, color, tip }) {
     <group position={origin} quaternion={quat}>
       <mesh position-y={start + shaftLen / 2} scale-y={shaftLen}>
         <cylinderGeometry args={[0.44, 0.44, 1, 10, 1, true]} />
-        <meshBasicMaterial color={color} />
+        <meshBasicMaterial color={color} transparent={transparent} />
       </mesh>
       <mesh position-y={start + shaftLen + headLen / 2}>
         <coneGeometry args={[1.6, headLen, 14]} />
-        <meshBasicMaterial color={tip} />
+        <meshBasicMaterial color={tip} transparent={transparent} />
       </mesh>
     </group>
   );
@@ -307,12 +324,15 @@ function ConstellationFigure({ c, position, solar = false, lunar = false, theme 
   );
 }
 
-// La Tierra recorre la órbita en sentido horario visto desde +y, así que la
-// vista cenital mira desde el polo sur de la eclíptica: el norte queda en −y.
+// La Tierra recorre la órbita en sentido horario visto desde +y, así que el
+// norte de la eclíptica queda en −y. La cámara parte de ese lado y lo toma como
+// arriba: se ve el hemisferio norte y las órbitas giran en sentido antihorario.
 const ECLIPTIC_NORTH = -1;
 // Giro en x que lleva el eje +y local al eje de la Tierra. El polo norte se
 // inclina hacia longitud 90°, de cara al Sol en el solsticio de junio.
 const AXIS_TILT = ECLIPTIC_NORTH * OBLIQUITY;
+// Media vuelta en x que lleva el norte de las texturas (+y) al de la eclíptica.
+const NORTH_DOWN = Math.PI;
 
 // Constelación fuera del zodiaco: sobre la esfera celeste a su latitud
 // eclíptica real. Su opacidad se funde al activarla o desactivarla.
@@ -342,7 +362,18 @@ function SignSector({ index, color }) {
   );
 }
 
-function EclipticBand({ solarSign, lunarSign }) {
+// Flecha y sector del signo lunar, que se funden juntos.
+function LunarPointers({ visible, origin, longitude, sign }) {
+  const [group] = useFade(visible);
+  return (
+    <group ref={group}>
+      <SightArrow origin={origin} radius={MOON_R} end={radial(longitude, RING - 6)} color="#319bff" tip={MOON_COLOR} transparent />
+      <SignSector index={sign} color={MOON_COLOR} />
+    </group>
+  );
+}
+
+function EclipticBand({ solarSign }) {
   const inner = useMemo(() => circlePoints(RING - 15), []);
   const outer = useMemo(() => circlePoints(RING + 15), []);
   const orbit = useMemo(() => circlePoints(ORBIT), []);
@@ -365,7 +396,6 @@ function EclipticBand({ solarSign, lunarSign }) {
         <meshBasicMaterial color="#1a2b66" transparent opacity={0.18} side={THREE.DoubleSide} depthWrite={false} />
       </mesh>
       <SignSector index={solarSign} color="#ff5cf0" />
-      <SignSector index={lunarSign} color={MOON_COLOR} />
       <lineLoop>
         <bufferGeometry>
           <bufferAttribute attach="attributes-position" args={[new Float32Array(orbit.flatMap(p => [p.x, p.y, p.z])), 3]} />
@@ -396,7 +426,7 @@ function EclipticLabel() {
   const { tex, aspect } = useMemo(() => makeTextSprite('Eclíptica'), []);
   const h = 7;
   return (
-    <sprite position={[-72, -8, -24]} scale={[h * aspect, h, 1]}>
+    <sprite position={[72, 0, 0]} scale={[h * aspect, h, 1]}>
       <spriteMaterial map={tex} transparent depthWrite={false} />
     </sprite>
   );
@@ -448,23 +478,23 @@ function radial(longitude, distance) {
   return new THREE.Vector3(Math.cos(longitude * DEG) * distance, 0, Math.sin(longitude * DEG) * distance);
 }
 
-export default function Scene({ sky, playing, speed, setTime, othersVisible, tiltVisible, panel }) {
+export default function Scene({ sky, playing, speed, setTime, lunarVisible, othersVisible, tiltVisible, panel }) {
   const earth = radial(sky.sun, -ORBIT);
   const moon = radial(sky.moon, MOON_ORBIT).add(earth);
   const bg = useMemo(() => starField(), []);
 
   return (
-    <Canvas camera={{ position: [0, 420, 0.1], fov: 50, near: 0.1, far: 2000 }} style={{ background: '#050510' }}>
+    <Canvas camera={{ position: [0, 420 * ECLIPTIC_NORTH, 0.1], up: [0, ECLIPTIC_NORTH, 0], fov: 50, near: 0.1, far: 2000 }} style={{ background: '#050510' }}>
       <ambientLight intensity={0.25} />
       <points geometry={bg}>
         <pointsMaterial color="#9db2e8" size={1.1} sizeAttenuation={false} transparent opacity={0.8} />
       </points>
       <Sun />
       <Earth position={earth} tiltVisible={tiltVisible} />
-      <Moon earth={earth} position={moon} />
+      <Moon earth={earth} position={moon} longitude={sky.moon} />
       <SightArrow origin={earth} radius={EARTH_R} end={radial(sky.sun, RING - 6)} color="#d23bd2" tip="#ff5cf0" />
-      <SightArrow origin={moon} radius={MOON_R} end={radial(sky.moon, RING - 6)} color="#319bff" tip={MOON_COLOR} />
-      <EclipticBand solarSign={sky.solarSign} lunarSign={sky.lunarSign} />
+      <LunarPointers visible={lunarVisible} origin={moon} longitude={sky.moon} sign={sky.lunarSign} />
+      <EclipticBand solarSign={sky.solarSign} />
       <CelestialEquator visible={tiltVisible} />
       <EclipticLabel />
       {ZODIAC.map((c, i) => (
@@ -473,7 +503,7 @@ export default function Scene({ sky, playing, speed, setTime, othersVisible, til
           c={c}
           position={[Math.cos(c.angle * DEG) * RING, 0, Math.sin(c.angle * DEG) * RING]}
           solar={i === sky.solarSign}
-          lunar={i === sky.lunarSign}
+          lunar={lunarVisible && i === sky.lunarSign}
         />
       ))}
       {OTHERS.map(c => (

@@ -2,9 +2,32 @@ import { useMemo } from 'react';
 import { Seasons } from 'astronomy-engine';
 import { ZODIAC } from './constellations.js';
 import { DAY_MS, solarRange } from './sky.js';
+import { BRIGHT_CRATERS, MARIA } from './textures.js';
 
 const MONTHS = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'];
 const dateLabel = new Intl.DateTimeFormat('es', { dateStyle: 'long', timeZone: 'UTC' });
+
+// Círculos lunares [lon, lat, radio] vistos desde la Tierra con el norte arriba:
+// en proyección ortográfica son elipses, más estrechas cuanto más cerca del limbo.
+function nearSide(caps) {
+  const rad = Math.PI / 180;
+  return caps.flatMap(([lon, lat, r]) => {
+    const x = Math.cos(lat * rad) * Math.sin(lon * rad);
+    const y = -Math.sin(lat * rad);
+    const z = Math.cos(lat * rad) * Math.cos(lon * rad);
+    if (z <= 0) return [];
+    const center = 20 * Math.cos(r * rad);
+    const radius = 20 * Math.sin(r * rad);
+    return (
+      <ellipse
+        key={`${lon},${lat}`} rx={radius * z} ry={radius}
+        transform={`translate(${center * x} ${center * y}) rotate(${Math.atan2(y, x) / rad})`}
+      />
+    );
+  });
+}
+const NEAR_MARIA = nearSide(MARIA);
+const NEAR_CRATERS = nearSide(BRIGHT_CRATERS.map(([lon, lat, r]) => [lon, lat, r / 2]));
 
 function MoonPhase({ sky }) {
   const width = 20 * (1 - 2 * sky.illuminated);
@@ -15,18 +38,15 @@ function MoonPhase({ sky }) {
         <span>{Math.round(100 * sky.illuminated)} % iluminada</span>
       </div>
       <svg viewBox="-22 -22 44 44" width="40" height="40" aria-hidden="true">
-        <circle r="20" fill="#192747" stroke="#739cce" />
+        <circle r="20" fill="#e4f4ff" />
+        <g fill="#4a6a96" opacity="0.6">{NEAR_MARIA}</g>
+        <g fill="#fff" opacity="0.8">{NEAR_CRATERS}</g>
         <path
           transform={sky.phase > 180 ? 'scale(-1 1)' : undefined}
-          fill="#e4f4ff"
-          d={`M0 -20 A20 20 0 0 1 0 20 A${Math.abs(width)} 20 0 0 ${width < 0 ? 1 : 0} 0 -20Z`}
+          fill="#192747" fillOpacity="0.92"
+          d={`M0 -20 A20 20 0 0 0 0 20 A${Math.abs(width)} 20 0 0 ${width < 0 ? 1 : 0} 0 -20Z`}
         />
-        <g fill="#5376a0" opacity="0.27">
-          <circle cx="-8" cy="-6" r="5" />
-          <circle cx="5" cy="-10" r="3" />
-          <circle cx="8" cy="4" r="6" />
-          <circle cx="-5" cy="10" r="3" />
-        </g>
+        <circle r="20" fill="none" stroke="#739cce" />
       </svg>
     </div>
   );

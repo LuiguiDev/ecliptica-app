@@ -105,6 +105,7 @@ const MUSIC_SUBTITLES = {
 };
 
 const SIGN_PANELS = ['solar', 'lunar'];
+const SCRUB_REST_MS = 400;
 
 function usePanelSwipe() {
   const [slide, setSlide] = useState(0);
@@ -146,6 +147,7 @@ function usePanelSwipe() {
 export default function App() {
   const [time, setTime] = useState(() => Date.UTC(new Date().getUTCFullYear(), 0, 1));
   const [playing, setPlaying] = useState(true);
+  const [scrubbing, setScrubbing] = useState(false);
   const [speed, setSpeed] = useState(5); // días por segundo
   const [uiVisible, setUiVisible] = useState(true);
   const [panel, setPanel] = useState(null);
@@ -154,6 +156,7 @@ export default function App() {
   const [view, setView] = useState('main'); // 'main' | 'menu' | 'date'
   const { slide, offset, handlers, move } = usePanelSwipe();
   const music = useAmbientMusic();
+  const scrubTimer = useRef(null);
   const layersBtn = useRef(null);
   const closeBtn = useRef(null);
   const dateBtn = useRef(null);
@@ -162,6 +165,17 @@ export default function App() {
   const date = new Date(time);
   const sky = skyAt(date);
   const musicPlaying = music.status === 'playing';
+  const running = playing && view !== 'date';
+  // La Luna avanza 13 veces más rápido que el Sol: con el panel solar abierto,
+  // su flecha y su signo se ocultan mientras corre el tiempo.
+  const lunarVisible = SIGN_PANELS[slide] === 'lunar' || !(running || scrubbing);
+
+  const scrub = () => {
+    setPlaying(false);
+    setScrubbing(true);
+    clearTimeout(scrubTimer.current);
+    scrubTimer.current = setTimeout(() => setScrubbing(false), SCRUB_REST_MS);
+  };
 
   // Las vistas comparten celda en el panel para que su alto no salte; la
   // inactiva queda oculta e inerte, así que el foco se mueve tras el cambio.
@@ -184,7 +198,7 @@ export default function App() {
 
   return (
     <div className="app">
-      <Scene sky={sky} playing={playing && view !== 'date'} speed={speed} setTime={setTime} othersVisible={othersVisible} tiltVisible={tiltVisible} panel={panel} />
+      <Scene sky={sky} playing={running} speed={speed} setTime={setTime} lunarVisible={lunarVisible} othersVisible={othersVisible} tiltVisible={tiltVisible} panel={panel} />
 
       {uiVisible ? (
         <div className="panel" ref={setPanel} {...(view === 'main' ? handlers : {})}>
@@ -236,7 +250,7 @@ export default function App() {
             >
               <div className="slide-track" style={{ transform: `translateX(calc(-${slide * 100}% + ${offset}px))` }}>
                 <SkyPanels date={date} sky={sky} tiltVisible={tiltVisible} setTime={setTime}
-                  pause={() => setPlaying(false)} active={SIGN_PANELS[slide]} />
+                  pause={scrub} active={SIGN_PANELS[slide]} />
               </div>
               <div className="slide-dots" aria-hidden="true">
                 {SIGN_PANELS.map((name, i) => (
