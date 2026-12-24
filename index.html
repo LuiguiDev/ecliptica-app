@@ -2,12 +2,30 @@
 <html lang="es">
   <head>
     <meta charset="UTF-8" />
-    <link rel="icon" type="image/svg+xml" href="public/favicon_2.jpg" />
+    <link rel="icon" type="image/svg+xml" href="/logo.svg" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+    <link rel="manifest" href="/manifest.json" />
+    <meta name="theme-color" content="#050510" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Sol y Luna en la eclíptica</title>
+    <style>
+      .splash {
+        position: fixed;
+        inset: 0;
+        z-index: 100;
+        display: grid;
+        place-items: center;
+        pointer-events: none;
+        background: #0b1437 url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' width='800' height='800' stroke-linecap='round'><path stroke='%238b9ac8' stroke-width='1.3' d='M289 681h0M295 67h0M295 559h0M337 482h0M151 392h0M198 76h0M680 790h0M148 73h0M331 395h0M188 253h0M180 775h0M788 172h0M36 267h0M288 198h0M662 433h0M595 502h0M662 47h0M501 269h0M261 243h0M623 483h0M546 291h0M769 192h0M187 408h0M141 439h0M766 608h0M583 532h0M419 542h0M734 235h0M380 727h0M99 392h0M741 523h0M514 249h0M635 346h0M295 416h0M470 167h0M783 97h0M744 73h0M264 329h0M716 113h0M547 727h0M406 326h0M154 640h0M233 591h0M720 10h0M471 593h0M381 794h0M413 628h0M117 420h0M455 648h0M675 201h0M571 302h0M69 615h0M383 640h0M99 242h0M539 520h0M739 576h0M581 76h0M43 730h0M774 45h0M124 490h0M375 45h0M53 179h0M471 116h0M672 78h0M47 659h0'/><path stroke='%23cfdcff' stroke-width='1.9' d='M302 579h0M116 785h0M408 697h0M444 561h0M730 171h0M665 618h0M42 433h0M752 689h0M582 403h0M705 249h0M427 309h0M10 765h0M202 457h0M81 771h0M338 448h0M451 300h0M750 478h0M419 356h0M291 604h0M527 192h0M10 635h0M761 162h0M792 484h0M53 122h0M367 558h0M782 124h0M128 123h0M90 75h0M398 19h0M120 59h0M679 351h0M702 77h0M643 261h0M547 69h0M144 596h0'/><path stroke='%23ffeec2' stroke-width='2.4' d='M171 287h0M794 276h0M168 622h0M467 249h0M773 578h0M58 339h0M780 629h0M519 544h0M509 118h0M383 683h0M250 120h0M28 537h0M190 556h0M27 588h0M563 711h0'/><path stroke='%23fff' stroke-width='3.2' d='M263 739h0M142 745h0M658 21h0M556 467h0M474 35h0M201 429h0M65 574h0M438 227h0M593 457h0M642 793h0'/></svg>") center;
+        transition: opacity 0.6s, visibility 0.6s;
+      }
+      .splash img { width: 160px; height: 160px; }
+      #root:not(:empty) + .splash { opacity: 0; visibility: hidden; }
+    </style>
   </head>
   <body>
     <div id="root"></div>
+    <div class="splash"><img src="/logo.svg" alt="" /></div>
     <script type="module" src="/src/main.jsx"></script>
   </body>
 </html>
