@@ -1,11 +1,17 @@
 import { useMemo } from 'react';
 import { Seasons } from 'astronomy-engine';
 import { ZODIAC } from './constellations.js';
-import { DAY_MS, solarRange } from './sky.js';
+import { offsetLabel, toLocal } from './place.js';
+import { DAY_MS, risingSpan, solarRange } from './sky.js';
 import { BRIGHT_CRATERS, MARIA } from './textures.js';
 
 const MONTHS = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'];
 const dateLabel = new Intl.DateTimeFormat('es', { dateStyle: 'long', timeZone: 'UTC' });
+const timeLabel = new Intl.DateTimeFormat('es', { dateStyle: 'long', timeStyle: 'short', timeZone: 'UTC' });
+
+const LAST_MINUTE = 24 * 60 - 1;
+const HOURS = [0, 3, 6, 9, 12, 15, 18, 21, 24];
+const HOUR_MARKS = HOURS.map(h => Math.min(h * 60, LAST_MINUTE));
 
 // Círculos lunares [lon, lat, radio] vistos desde la Tierra con el norte arriba:
 // en proyección ortográfica son elipses, más estrechas cuanto más cerca del limbo.
@@ -52,32 +58,33 @@ function MoonPhase({ sky }) {
   );
 }
 
-function DateRuler({ label, date, day, days, major, interval, seasons = [], pause, setTime, children }) {
+// Regla sobre un tramo de la fecha local, en pasos de `unit` ms.
+function DateRuler({ label, valueText, date, value, min = 1, max, unit = DAY_MS, major, interval, seasons = [], pause, setTime, children }) {
   const tick = (d, height, season = false) => (
     <line
       key={`${d}-${height}`} x1={d} x2={d} y1={36 - height} y2="36"
-      stroke={season ? '#7fe7ff' : d <= day ? 'var(--accent)' : '#fff'}
-      strokeOpacity={season || d <= day ? 1 : height > 10 ? 0.7 : 0.35}
+      stroke={season ? '#7fe7ff' : d <= value ? 'var(--accent)' : '#fff'}
+      strokeOpacity={season || d <= value ? 1 : height > 10 ? 0.7 : 0.35}
       vectorEffect="non-scaling-stroke"
     />
   );
   const ticks = [];
-  for (let d = 1; d <= days; d += interval) {
+  for (let d = min; d <= max; d += interval) {
     if (!major.includes(d)) ticks.push(tick(d, 9));
   }
   return (
     <>
       <div className="ruler-track">
         <input
-          type="range" min="1" max={days} step="1" value={day}
-          aria-label={label} aria-valuetext={dateLabel.format(date)}
+          type="range" min={min} max={max} step="1" value={value}
+          aria-label={label} aria-valuetext={valueText}
           onPointerDown={pause}
           onChange={e => {
             pause();
-            setTime(date.getTime() + (Number(e.target.value) - day) * DAY_MS);
+            setTime(date.getTime() + (Number(e.target.value) - value) * unit);
           }}
         />
-        <svg className="ruler" viewBox={`1 0 ${days - 1} 36`} preserveAspectRatio="none" aria-hidden="true">
+        <svg className="ruler" viewBox={`${min} 0 ${max - min} 36`} preserveAspectRatio="none" aria-hidden="true">
           {ticks}
           {major.map(d => tick(d, 20))}
           {seasons.map(d => tick(d, 32, true))}
@@ -88,7 +95,23 @@ function DateRuler({ label, date, day, days, major, interval, seasons = [], paus
   );
 }
 
-export function SkyPanels({ date, sky, tiltVisible, setTime, pause, active }) {
+const clockText = (ms, zone) => new Date(toLocal(ms, zone)).toISOString().slice(11, 16);
+
+function RisingInfo({ time, place, active }) {
+  // El tramo se calcula solo con el panel abierto: en los otros el tiempo corre
+  // tan deprisa que habría que buscarlo de nuevo en cada fotograma.
+  const span = active && risingSpan(time, place);
+  return (
+    <div className="rising-info">
+      <strong>{span ? `${clockText(span.from, place.zone)} – ${clockText(span.to, place.zone)}` : '\u00a0'}</strong>
+      <span><span className="place-name">{place.name}</span> · {offsetLabel(time, place.zone)}</span>
+    </div>
+  );
+}
+
+// `date` es la fecha local del lugar elegido y `time`, el instante real.
+export function SkyPanels({ time, date, sky, place, tiltVisible, setTime, pause, active, onChoosePlace }) {
+  const zone = place?.zone;
   const year = date.getUTCFullYear();
   const month = date.getUTCMonth();
   const start = Date.UTC(year, 0, 1);
@@ -97,13 +120,14 @@ export function SkyPanels({ date, sky, tiltVisible, setTime, pause, active }) {
     (Date.UTC(year, i, 1) - start) / DAY_MS + 1
   ), [year, start]);
   const seasons = useMemo(() => tiltVisible
-    ? Object.values(Seasons(year)).map(event => (event.date.getTime() - start) / DAY_MS + 1)
-    : [], [year, start, tiltVisible]);
+    ? Object.values(Seasons(year)).map(event => (toLocal(event.date.getTime(), zone) - start) / DAY_MS + 1)
+    : [], [year, start, zone, tiltVisible]);
   const monthDays = bounds[month + 1] - bounds[month];
   const marks = [1, 5, 10, 15, 20, 25, monthDays];
   const range = useMemo(() => solarRange(year, month, sky.solarSign)
-    .map(d => `${d.getUTCDate()} ${MONTHS[d.getUTCMonth()]}`).join(' – '), [year, month, sky.solarSign]);
-  const rulerProps = { date, pause, setTime };
+    .map(d => new Date(toLocal(d.getTime(), zone)))
+    .map(d => `${d.getUTCDate()} ${MONTHS[d.getUTCMonth()]}`).join(' – '), [year, month, zone, sky.solarSign]);
+  const rulerProps = { date, pause, setTime, valueText: dateLabel.format(date) };
 
   return (
     <>
@@ -115,7 +139,7 @@ export function SkyPanels({ date, sky, tiltVisible, setTime, pause, active }) {
           </div>
           <span className="sign-range">{range}</span>
         </div>
-        <DateRuler {...rulerProps} label="Día del año" day={day} days={bounds[12] - 1}
+        <DateRuler {...rulerProps} label="Día del año" value={day} max={bounds[12] - 1}
           major={bounds.slice(0, 12)} interval={7} seasons={seasons}>
           {MONTHS.map((m, i) => <span key={m} style={{ flex: bounds[i + 1] - bounds[i] }}>{m}</span>)}
         </DateRuler>
@@ -128,9 +152,25 @@ export function SkyPanels({ date, sky, tiltVisible, setTime, pause, active }) {
           </div>
           <MoonPhase sky={sky} />
         </div>
-        <DateRuler {...rulerProps} label="Día del mes" day={date.getUTCDate()} days={monthDays}
+        <DateRuler {...rulerProps} label="Día del mes" value={date.getUTCDate()} max={monthDays}
           major={marks} interval={1}>
           {marks.map(d => <span key={d} style={{ left: `${100 * (d - 1) / (monthDays - 1)}%` }}>{d}</span>)}
+        </DateRuler>
+      </section>
+      <section className="sky-panel ascendente" aria-label="Panel ascendente" inert={active !== 'ascendente'}>
+        <div className="current-sign">
+          <div>
+            <h2>Signo ascendente</h2>
+            <span className="sign-name">{place ? ZODIAC[sky.risingSign].name : 'Sin lugar'}</span>
+          </div>
+          {place
+            ? <RisingInfo time={time} place={place} active={active === 'ascendente'} />
+            : <button type="button" className="place-btn" onClick={onChoosePlace}>Elegir lugar</button>}
+        </div>
+        <DateRuler {...rulerProps} label="Hora del día" valueText={timeLabel.format(date)}
+          value={date.getUTCHours() * 60 + date.getUTCMinutes()} min={0} max={LAST_MINUTE} unit={60000}
+          major={HOUR_MARKS} interval={30}>
+          {HOURS.map(h => <span key={h} style={{ left: `${100 * h / 24}%` }}>{h}</span>)}
         </DateRuler>
       </section>
     </>

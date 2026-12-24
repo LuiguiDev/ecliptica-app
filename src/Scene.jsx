@@ -12,6 +12,8 @@ const EARTH_R = 3.9;   // radio de la Tierra
 const MOON_ORBIT = 12;
 const MOON_R = 2.2;
 const MOON_COLOR = '#65bcff';
+const HORIZON_R = 9;   // radio del disco del horizonte, dentro de la órbita lunar
+const RISING_COLOR = '#5cff6a';
 const SUN_R = 9;
 const FIG_SCALE = 9.1; // escala de las figuras de constelación
 const DEG = Math.PI / 180;
@@ -120,20 +122,65 @@ function earthParams() {
   return { map: day, emissiveMap: night, emissive: '#ffffff', emissiveIntensity: 2.5, roughness: 0.9, metalness: 0 };
 }
 
-function Earth({ position, tiltVisible }) {
+const Z_AXIS = new THREE.Vector3(0, 0, 1);
+
+// Punto en el lugar elegido y plano de su horizonte, en coordenadas de la malla
+// terrestre (meridiano 0 en +x, norte en +y).
+function Horizon({ place }) {
+  const edge = useMemo(() => new THREE.BufferGeometry().setFromPoints(circlePoints(HORIZON_R)), []);
+  const { zenith, facing } = useMemo(() => {
+    const lat = place.lat * DEG;
+    const lon = place.lon * DEG;
+    const up = new THREE.Vector3(Math.cos(lat) * Math.cos(lon), Math.sin(lat), -Math.cos(lat) * Math.sin(lon));
+    return { zenith: up, facing: new THREE.Quaternion().setFromUnitVectors(Z_AXIS, up) };
+  }, [place]);
+  return (
+    <>
+      <mesh position={zenith.clone().multiplyScalar(EARTH_R)}>
+        <sphereGeometry args={[0.5, 16, 16]} />
+        <meshBasicMaterial color={RISING_COLOR} transparent />
+      </mesh>
+      <group quaternion={facing}>
+        <mesh>
+          <circleGeometry args={[HORIZON_R, 64]} />
+          <meshBasicMaterial color={RISING_COLOR} transparent opacity={0.16} side={THREE.DoubleSide} depthWrite={false} />
+        </mesh>
+        <lineLoop geometry={edge} rotation-x={Math.PI / 2}>
+          <lineBasicMaterial color={RISING_COLOR} transparent opacity={0.7} />
+        </lineLoop>
+      </group>
+    </>
+  );
+}
+
+// Gira de forma decorativa salvo con `byHour`: entonces su inclinación y su
+// rotación son las reales, dadas por el tiempo sidéreo `gast`.
+function Earth({ position, tiltVisible, byHour, gast, place }) {
   const ref = useRef();
   const tilt = useRef();
+  const lead = useRef(0); // adelanto del giro sobre la rotación real
   const [axis, tiltFade] = useFade(tiltVisible);
+  const [horizon, hourFade] = useFade(byHour);
   const material = useSunMaskedMaterial(position, CITY_LIGHTS_MASK, earthParams);
   useFrame((_, dt) => {
-    if (ref.current) ref.current.rotation.y += dt * 0.6;
-    if (tilt.current) tilt.current.rotation.x = AXIS_TILT * tiltFade.current;
+    if (!ref.current || !tilt.current) return;
+    const real = gast * DEG;
+    if (byHour) {
+      const shortest = Math.atan2(Math.sin(lead.current), Math.cos(lead.current));
+      lead.current = THREE.MathUtils.lerp(shortest, 0, 0.12);
+      ref.current.rotation.y = real + lead.current;
+    } else {
+      ref.current.rotation.y += dt * 0.6;
+      lead.current = ref.current.rotation.y - real;
+    }
+    tilt.current.rotation.x = AXIS_TILT * Math.max(tiltFade.current, hourFade.current);
   });
   return (
     <group position={position}>
       <group ref={tilt}>
         <mesh ref={ref} material={material} rotation-x={NORTH_DOWN}>
           <sphereGeometry args={[EARTH_R, 32, 32]} />
+          <group ref={horizon}>{place && <Horizon place={place} />}</group>
         </mesh>
         <group ref={axis}>
           <mesh>
@@ -234,8 +281,8 @@ const THEMES = {
   other: { line: '#4fbfa8', lineOpacity: 0.6, star: '#d4fff4', title: '#7fdcc8' },
 };
 
-function ConstellationFigure({ c, position, solar = false, lunar = false, theme = THEMES.zodiac }) {
-  const active = solar || lunar;
+function ConstellationFigure({ c, position, solar = false, lunar = false, rising = false, theme = THEMES.zodiac }) {
+  const active = solar || lunar || rising;
   const baseScale = FIG_SCALE * c.scale;
   const { lineGeo, pointGeos } = useMemo(() => {
     const linePts = [];
@@ -264,10 +311,11 @@ function ConstellationFigure({ c, position, solar = false, lunar = false, theme 
       idle: makeTextSprite(c.name, { color: theme.title, italic: false }),
       active: makeTextSprite(c.name, { color: '#ff8ef2', italic: false }),
       lunar: makeTextSprite(c.name, { color: MOON_COLOR, italic: false }),
+      rising: makeTextSprite(c.name, { color: RISING_COLOR, italic: false }),
     }),
     [c.name, theme.title]
   );
-  const titleTex = solar ? titles.active : lunar ? titles.lunar : titles.idle;
+  const titleTex = rising ? titles.rising : solar ? titles.active : lunar ? titles.lunar : titles.idle;
   const titleH = active ? 4.8 : 3.8;
   const group = useRef();
   const title = useRef();
@@ -287,7 +335,7 @@ function ConstellationFigure({ c, position, solar = false, lunar = false, theme 
     }
   });
 
-  const lineColor = lunar ? MOON_COLOR : solar ? '#ff5cf0' : theme.line;
+  const lineColor = rising ? RISING_COLOR : lunar ? MOON_COLOR : solar ? '#ff5cf0' : theme.line;
   const starColor = active ? '#ffffff' : theme.star;
 
   return (
@@ -362,13 +410,13 @@ function SignSector({ index, color }) {
   );
 }
 
-// Flecha y sector del signo lunar, que se funden juntos.
-function LunarPointers({ visible, origin, longitude, sign }) {
+// Flecha y sector de un signo, que se funden juntos.
+function SignPointers({ visible, origin, radius, longitude, sign, color, tip }) {
   const [group] = useFade(visible);
   return (
     <group ref={group}>
-      <SightArrow origin={origin} radius={MOON_R} end={radial(longitude, RING - 6)} color="#319bff" tip={MOON_COLOR} transparent />
-      <SignSector index={sign} color={MOON_COLOR} />
+      <SightArrow origin={origin} radius={radius} end={radial(longitude, RING - 6)} color={color} tip={tip} transparent />
+      <SignSector index={sign} color={tip} />
     </group>
   );
 }
@@ -478,7 +526,7 @@ function radial(longitude, distance) {
   return new THREE.Vector3(Math.cos(longitude * DEG) * distance, 0, Math.sin(longitude * DEG) * distance);
 }
 
-export default function Scene({ sky, playing, speed, setTime, lunarVisible, othersVisible, tiltVisible, panel }) {
+export default function Scene({ sky, place, playing, speed, setTime, byHour, lunarVisible, othersVisible, tiltVisible, panel }) {
   const earth = radial(sky.sun, -ORBIT);
   const moon = radial(sky.moon, MOON_ORBIT).add(earth);
   const bg = useMemo(() => starField(), []);
@@ -490,10 +538,15 @@ export default function Scene({ sky, playing, speed, setTime, lunarVisible, othe
         <pointsMaterial color="#9db2e8" size={1.1} sizeAttenuation={false} transparent opacity={0.8} />
       </points>
       <Sun />
-      <Earth position={earth} tiltVisible={tiltVisible} />
+      <Earth position={earth} tiltVisible={tiltVisible} byHour={byHour} gast={sky.gast} place={place} />
       <Moon earth={earth} position={moon} longitude={sky.moon} />
       <SightArrow origin={earth} radius={EARTH_R} end={radial(sky.sun, RING - 6)} color="#d23bd2" tip="#ff5cf0" />
-      <LunarPointers visible={lunarVisible} origin={moon} longitude={sky.moon} sign={sky.lunarSign} />
+      <SignPointers visible={lunarVisible} origin={moon} radius={MOON_R} longitude={sky.moon} sign={sky.lunarSign} color="#319bff" tip={MOON_COLOR} />
+      {/* Nace donde el borde del horizonte corta la eclíptica por el este. */}
+      {place && (
+        <SignPointers visible={byHour} origin={radial(sky.rising, HORIZON_R).add(earth)} radius={0}
+          longitude={sky.rising} sign={sky.risingSign} color="#2fd04a" tip={RISING_COLOR} />
+      )}
       <EclipticBand solarSign={sky.solarSign} />
       <CelestialEquator visible={tiltVisible} />
       <EclipticLabel />
@@ -504,6 +557,7 @@ export default function Scene({ sky, playing, speed, setTime, lunarVisible, othe
           position={[Math.cos(c.angle * DEG) * RING, 0, Math.sin(c.angle * DEG) * RING]}
           solar={i === sky.solarSign}
           lunar={lunarVisible && i === sky.lunarSign}
+          rising={byHour && i === sky.risingSign}
         />
       ))}
       {OTHERS.map(c => (

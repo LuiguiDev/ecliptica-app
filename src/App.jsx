@@ -2,6 +2,8 @@ import { useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
 import Scene from './Scene.jsx';
 import { SkyPanels } from './SkyPanels.jsx';
+import { PlaceField } from './PlaceField.jsx';
+import { loadPlace, savePlace, toLocal, toUtc } from './place.js';
 import { skyAt } from './sky.js';
 import { useAmbientMusic } from './music.js';
 
@@ -104,7 +106,7 @@ const MUSIC_SUBTITLES = {
   error: 'No disponible, toca para reintentar',
 };
 
-const SIGN_PANELS = ['solar', 'lunar'];
+const SIGN_PANELS = ['solar', 'lunar', 'ascendente'];
 const SCRUB_REST_MS = 400;
 
 function usePanelSwipe() {
@@ -144,11 +146,47 @@ function usePanelSwipe() {
   return { slide, offset, handlers, move };
 }
 
+// La fecha y la hora son las del reloj del lugar elegido o, sin lugar, UTC.
+function DateForm({ date, place, dateRef, placeRef, onApply, onClose }) {
+  const [picked, setPicked] = useState(place);
+  const submit = e => {
+    e.preventDefault();
+    const { calendar, clock } = e.currentTarget.elements;
+    onApply(calendar.valueAsNumber + clock.valueAsNumber, picked);
+  };
+  return (
+    <form className="panel-view date-view" onSubmit={submit}
+      onKeyDown={e => { if (e.key === 'Escape') onClose(); }}>
+      <div className="panel-top">
+        <h2>Fecha, hora y lugar</h2>
+        <button type="button" className="icon-btn" aria-label="Cancelar" onClick={onClose}>
+          <CloseIcon />
+        </button>
+      </div>
+      <div className="date-row">
+        <label>
+          Fecha
+          <input ref={dateRef} type="date" name="calendar" required min="1000-01-01" max="9999-12-31"
+            defaultValue={date.toISOString().slice(0, 10)} />
+        </label>
+        <label>
+          {picked ? 'Hora local' : 'Hora UTC'}
+          <input type="time" name="clock" required defaultValue={date.toISOString().slice(11, 16)} />
+        </label>
+      </div>
+      <PlaceField inputRef={placeRef} place={picked} onPick={setPicked} />
+      <button type="submit">Aplicar</button>
+    </form>
+  );
+}
+
 export default function App() {
-  const [time, setTime] = useState(() => Date.UTC(new Date().getUTCFullYear(), 0, 1));
+  const [place, setPlace] = useState(loadPlace);
+  const [time, setTime] = useState(() => toUtc(Date.UTC(new Date().getUTCFullYear(), 0, 1), place?.zone));
   const [playing, setPlaying] = useState(true);
   const [scrubbing, setScrubbing] = useState(false);
-  const [speed, setSpeed] = useState(5); // días por segundo
+  const [daySpeed, setDaySpeed] = useState(5); // días por segundo
+  const [hourSpeed, setHourSpeed] = useState(1); // horas por segundo, en el panel ascendente
   const [uiVisible, setUiVisible] = useState(true);
   const [panel, setPanel] = useState(null);
   const [othersVisible, setOthersVisible] = useState(true);
@@ -161,14 +199,21 @@ export default function App() {
   const closeBtn = useRef(null);
   const dateBtn = useRef(null);
   const dateInput = useRef(null);
+  const placeInput = useRef(null);
 
-  const date = new Date(time);
-  const sky = skyAt(date);
+  const date = new Date(toLocal(time, place?.zone));
+  const sky = skyAt(new Date(time), place);
+  const setLocalTime = local => setTime(toUtc(local, place?.zone));
   const musicPlaying = music.status === 'playing';
   const running = playing && view !== 'date';
   // La Luna avanza 13 veces más rápido que el Sol: con el panel solar abierto,
   // su flecha y su signo se ocultan mientras corre el tiempo.
-  const lunarVisible = SIGN_PANELS[slide] === 'lunar' || !(running || scrubbing);
+  const lunarVisible = SIGN_PANELS[slide] !== 'solar' || !(running || scrubbing);
+  // El ascendente da una vuelta al día: en su panel el reloj va en horas.
+  const byHour = SIGN_PANELS[slide] === 'ascendente';
+  const [speed, setSpeed, maxSpeed, speedUnit] = byHour
+    ? [hourSpeed, setHourSpeed, 6, 'h/s']
+    : [daySpeed, setDaySpeed, 90, 'días/s'];
 
   const scrub = () => {
     setPlaying(false);
@@ -188,17 +233,17 @@ export default function App() {
     switchView('menu', closeBtn);
   };
   const closeDate = () => switchView('main', dateBtn);
-  const applyDate = e => {
-    e.preventDefault();
-    const { calendar, clock } = e.currentTarget.elements;
+  const applyDate = (local, nextPlace) => {
     setPlaying(false);
-    setTime(calendar.valueAsNumber + clock.valueAsNumber);
+    setPlace(nextPlace);
+    savePlace(nextPlace);
+    setTime(toUtc(local, nextPlace?.zone));
     closeDate();
   };
 
   return (
     <div className="app">
-      <Scene sky={sky} playing={running} speed={speed} setTime={setTime} lunarVisible={lunarVisible} othersVisible={othersVisible} tiltVisible={tiltVisible} panel={panel} />
+      <Scene sky={sky} place={place} playing={running} speed={byHour ? speed / 24 : speed} setTime={setTime} byHour={byHour} lunarVisible={lunarVisible} othersVisible={othersVisible} tiltVisible={tiltVisible} panel={panel} />
 
       {uiVisible ? (
         <div className="panel" ref={setPanel} {...(view === 'main' ? handlers : {})}>
@@ -249,8 +294,8 @@ export default function App() {
               }}
             >
               <div className="slide-track" style={{ transform: `translateX(calc(-${slide * 100}% + ${offset}px))` }}>
-                <SkyPanels date={date} sky={sky} tiltVisible={tiltVisible} setTime={setTime}
-                  pause={scrub} active={SIGN_PANELS[slide]} />
+                <SkyPanels time={time} date={date} sky={sky} place={place} tiltVisible={tiltVisible} setTime={setLocalTime}
+                  pause={scrub} active={SIGN_PANELS[slide]} onChoosePlace={() => switchView('date', placeInput)} />
               </div>
               <div className="slide-dots" aria-hidden="true">
                 {SIGN_PANELS.map((name, i) => (
@@ -264,16 +309,16 @@ export default function App() {
               ref={dateBtn}
               onClick={() => switchView('date', dateInput)}
             >
-              seleccionar fecha y hora exactas
+              seleccionar fecha, hora y lugar
             </button>
 
             <div className="control row speed-row">
               <label>
-                Velocidad: <b>{speed} días/s</b>
+                Velocidad: <b>{speed} {speedUnit}</b>
                 <input
                   type="range"
                   min="1"
-                  max="90"
+                  max={maxSpeed}
                   step="1"
                   value={speed}
                   onChange={e => setSpeed(Number(e.target.value))}
@@ -285,25 +330,7 @@ export default function App() {
           </div>
 
           {view === 'date' && (
-            <form className="panel-view date-view" onSubmit={applyDate}
-              onKeyDown={e => { if (e.key === 'Escape') closeDate(); }}>
-              <div className="panel-top">
-                <h2>Fecha y hora exactas</h2>
-                <button type="button" className="icon-btn" aria-label="Cancelar" onClick={closeDate}>
-                  <CloseIcon />
-                </button>
-              </div>
-              <label>
-                Fecha
-                <input ref={dateInput} type="date" name="calendar" required min="1000-01-01" max="9999-12-31"
-                  defaultValue={date.toISOString().slice(0, 10)} />
-              </label>
-              <label>
-                Hora UTC
-                <input type="time" name="clock" required defaultValue={date.toISOString().slice(11, 16)} />
-              </label>
-              <button type="submit">Aplicar</button>
-            </form>
+            <DateForm date={date} place={place} dateRef={dateInput} placeRef={placeInput} onApply={applyDate} onClose={closeDate} />
           )}
 
           <div className={`panel-view menu-view${view === 'menu' ? '' : ' is-hidden'}`} inert={view !== 'menu'}>
