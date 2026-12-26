@@ -160,6 +160,7 @@ function DateDialog({ date, place, focus, onApply, onClose }) {
   const [picked, setPicked] = useState(place);
   const dateRef = useRef(null);
   const placeRef = useRef(null);
+  const pressedBackdrop = useRef(false);
   useEffect(() => { (focus === 'place' ? placeRef : dateRef).current.focus(); }, [focus]);
   const submit = e => {
     e.preventDefault();
@@ -168,7 +169,10 @@ function DateDialog({ date, place, focus, onApply, onClose }) {
   };
   return (
     // Modal anclada arriba: el teclado en pantalla no la tapa ni desplaza la interfaz.
-    <div className="date-modal" onPointerDown={e => { if (e.target === e.currentTarget) onClose(); }}>
+    // Solo la cierra un toque completo en el fondo: un arrastre para desplazarla no cuenta.
+    <div className="date-modal"
+      onPointerDown={e => { pressedBackdrop.current = e.target === e.currentTarget; }}
+      onClick={e => { if (pressedBackdrop.current && e.target === e.currentTarget) onClose(); }}>
       <form className="date-view" role="dialog" aria-modal="true" aria-labelledby="date-title" onSubmit={submit}
         onKeyDown={e => { if (e.key === 'Escape') onClose(); }}>
         <div className="panel-top">
