@@ -1,10 +1,10 @@
 import { useEffect, useRef, useState } from 'react';
+import { FILE_NAME, chartCaption, chartSigns, shareChart } from './chart.js';
 import { ZODIAC } from './constellations.js';
 
 const WIDTH = 360;
 const HEIGHT = 640;
 const EXPORT_SCALE = 3; // 1080 × 1920
-const FILE_NAME = 'mi-carta-astral.png';
 const FONT = "'Segoe UI', system-ui, -apple-system, sans-serif";
 
 const circle = (cx, cy, r) => `M${cx - r} ${cy}a${r} ${r} 0 1 0 ${2 * r} 0a${r} ${r} 0 1 0 ${-2 * r} 0`;
@@ -109,16 +109,13 @@ function Glow({ id, color, blur }) {
   );
 }
 
-const pad = n => String(n).padStart(2, '0');
-
 function Chart({ svgRef, sky, date, place, detailed }) {
-  const day = `${pad(date.getUTCDate())} / ${pad(date.getUTCMonth() + 1)} / ${date.getUTCFullYear()}`;
-  const clock = `${pad(date.getUTCHours())}:${pad(date.getUTCMinutes())}`;
-  const sunName = ZODIAC[sky.solarSign].name;
-  const where = [place.name, place.region?.split(', ').pop()].filter(Boolean).join(', ');
+  const caption = chartCaption(date, place, detailed);
+  const signs = chartSigns(sky);
+  const sunName = signs.sun;
   return (
     <svg ref={svgRef} className="chart-card" xmlns="http://www.w3.org/2000/svg" viewBox={`0 0 ${WIDTH} ${HEIGHT}`}
-      role="img" aria-label={`Carta astral: Sol en ${sunName}, Luna en ${ZODIAC[sky.lunarSign].name}, ascendente en ${ZODIAC[sky.risingSign].name}`}
+      role="img" aria-label={`Carta astral: Sol en ${sunName}, Luna en ${signs.moon}, ascendente en ${signs.rising}`}
       fontFamily={FONT} fill="#fff">
       <defs>
         <radialGradient id="chart-sky" gradientUnits="userSpaceOnUse" cx="180" cy="211" r="465">
@@ -144,9 +141,7 @@ function Chart({ svgRef, sky, date, place, detailed }) {
       <SignCard body="moon" sign={sky.lunarSign} x={20} />
       <SignCard body="rising" sign={sky.risingSign} x={186} />
       <g textAnchor="middle" fontSize="13" fillOpacity="0.75">
-        {detailed
-          ? <><text x="180" y="597">{day} · {clock}</text><text x="180" y="619">{where}</text></>
-          : <text x="180" y="619">{day}</text>}
+        {caption.map((line, i) => <text key={line} x="180" y={619 - 22 * (caption.length - 1 - i)}>{line}</text>)}
       </g>
     </svg>
   );
@@ -200,10 +195,7 @@ export function ChartView({ sky, date, place, onClose }) {
     }
   };
   const share = async blob => {
-    const data = { files: [new File([blob], FILE_NAME, { type: 'image/png' })], title: 'Mi carta astral' };
-    if (navigator.canShare?.(data)) await navigator.share(data);
-    else {
-      download(blob);
+    if (!await shareChart(blob, download)) {
       setNotice('Este navegador no permite compartir imágenes: la carta se guardó en tus descargas.');
     }
   };
