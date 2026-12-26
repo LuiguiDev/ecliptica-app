@@ -133,15 +133,20 @@ function Chart({ svgRef, sky, date, place, detailed }) {
       </defs>
       <rect width={WIDTH} height={HEIGHT} fill="url(#chart-sky)" />
       {DUST.map(([x, y]) => <circle key={`${x},${y}`} cx={x} cy={y} r="1.2" fillOpacity="0.6" />)}
-      <Figure sign={sky.solarSign} cx={180} cy={208} halfX={120} halfY={120} star={3.8} line={1.8} />
+      <Figure sign={sky.solarSign} cx={180} cy={190} halfX={100} halfY={100} star={3.2} line={1.6} />
       <text x="180" y="59" textAnchor="middle" fontSize="17" fontWeight="600" letterSpacing="0.32em" dx="2.7">MI CARTA ASTRAL</text>
-      <Glyph id="sun" sign={sky.solarSign} x={90} y={118} size={180} color="#f89ae9" outer={4.6} inner={3.4} />
-      <BodyLabel body="sun" cx={180} y={351} size={14} icon={22} gap={8} spacing={0.3} width={41} />
-      <text x="180" y="412" textAnchor="middle" fontSize={sunName.length > 9 ? 46 : 52} fontWeight="700" letterSpacing="-0.02em">{sunName}</text>
-      <SignCard body="moon" sign={sky.lunarSign} x={20} />
-      <SignCard body="rising" sign={sky.risingSign} x={186} />
-      <g textAnchor="middle" fontSize="13" fillOpacity="0.75">
-        {caption.map((line, i) => <text key={line} x="180" y={619 - 22 * (caption.length - 1 - i)}>{line}</text>)}
+      <Glyph id="sun" sign={sky.solarSign} x={105} y={115} size={150} color="#f89ae9" outer={4.6} inner={3.4} />
+      <BodyLabel body="sun" cx={180} y={316} size={14} icon={22} gap={8} spacing={0.3} width={41} />
+      <text x="180" y="370" textAnchor="middle" fontSize={sunName.length > 9 ? 40 : 46} fontWeight="700" letterSpacing="-0.02em">{sunName}</text>
+      <g transform="translate(0 -36)">
+        <SignCard body="moon" sign={sky.lunarSign} x={20} />
+        <SignCard body="rising" sign={sky.risingSign} x={186} />
+      </g>
+      <g textAnchor="middle" fillOpacity="0.8">
+        {caption.map((line, i) => (
+          // Los lugares largos reducen la letra para caber en el ancho de la carta.
+          <text key={line} x="180" y={587 + 26 * i - 13 * (caption.length - 1)} fontSize={Math.min(16, 580 / line.length)}>{line}</text>
+        ))}
       </g>
     </svg>
   );
@@ -209,6 +214,7 @@ export function ChartView({ sky, date, place, onClose }) {
           Incluir hora y lugar
           <input type="checkbox" role="switch" checked={detailed} onChange={e => setDetailed(e.target.checked)} />
         </label>
+        <p className="chart-notice" role="status">{notice}</p>
         <div className="chart-actions">
           <button type="button" className="glass-btn round" aria-label="Volver" title="Volver" onClick={onClose}>
             <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
@@ -222,7 +228,6 @@ export function ChartView({ sky, date, place, onClose }) {
           </button>
           <button type="button" className="light-btn" onClick={run(share)}>Compartir</button>
         </div>
-        <p className="chart-notice" role="status">{notice}</p>
       </div>
     </div>
   );
