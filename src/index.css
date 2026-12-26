@@ -312,11 +312,11 @@ button:hover { background: #e75ce7; }
   background: #060712;
 }
 .chart-column {
-  /* La carta mide 9:16 y cede alto a los controles que la rodean. */
-  --card: min(360px, 100vw - 30px, (100dvh - 216px) * 9 / 16);
+  /* La carta mide 9:16 y cede alto a los controles; en pantallas bajas conserva un ancho legible y la vista se desplaza. */
+  --card: min(360px, 100vw - 30px, max(240px, (100dvh - 216px) * 9 / 16));
   display: flex;
   flex-direction: column;
-  width: max(var(--card), 240px);
+  width: var(--card);
   min-height: 100%;
   margin: 0 auto;
   padding: 12px 0 calc(14px + env(safe-area-inset-bottom, 0px));
