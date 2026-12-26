@@ -30,7 +30,7 @@ function LayersIcon() {
 
 function CalendarIcon() {
   return (
-    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
       <path d="M4 5h16v15H4zM4 10h16M8 3v4M16 3v4" />
     </svg>
   );
@@ -339,14 +339,12 @@ export default function App() {
                 </button>
               </div>
             ) : (
-              <button
-                type="button"
-                className="date-link"
-                ref={dateBtn}
-                onClick={() => switchView('date', dateInput)}
-              >
-                seleccionar fecha, hora y lugar
-              </button>
+              <div className="chart-row">
+                <button type="button" className="glass-btn" ref={dateBtn} onClick={() => switchView('date', dateInput)}>
+                  <CalendarIcon />
+                  Seleccionar fecha, hora y lugar
+                </button>
+              </div>
             )}
 
             <div className="control row speed-row">
