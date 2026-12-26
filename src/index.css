@@ -313,7 +313,7 @@ button:hover { background: #e75ce7; }
 }
 .chart-column {
   /* La carta mide 9:16 y cede alto a los controles; en pantallas bajas conserva un ancho legible y la vista se desplaza. */
-  --card: min(360px, 100vw - 30px, max(240px, (100dvh - 216px) * 9 / 16));
+  --card: min(360px, 100vw - 30px, max(240px, (100dvh - 164px) * 9 / 16));
   display: flex;
   flex-direction: column;
   width: var(--card);
@@ -321,12 +321,11 @@ button:hover { background: #e75ce7; }
   margin: 0 auto;
   padding: 12px 0 calc(14px + env(safe-area-inset-bottom, 0px));
 }
-.chart-back { flex: none; width: 44px; height: 44px; color: #fff; }
 .chart-card {
   display: block;
   width: var(--card);
   aspect-ratio: 9 / 16;
-  margin: 8px auto 0;
+  margin: 0 auto;
   border-radius: 24px;
   user-select: none;
 }
@@ -365,6 +364,7 @@ button:hover { background: #e75ce7; }
 .chart-toggle input:checked::after { transform: translateX(18px); }
 .chart-toggle input:focus-visible { outline: 2px solid #fff; outline-offset: 3px; }
 .chart-actions { display: flex; gap: 10px; height: 52px; margin-top: 12px; }
+.chart-actions .round { flex: none; width: 52px; padding: 0; }
 .chart-notice { min-height: 16px; margin: 8px 0 0; font-size: 12px; text-align: center; color: #cfcfe8; }
 .chart-notice:empty { display: none; }
 @media (prefers-reduced-motion: reduce) {

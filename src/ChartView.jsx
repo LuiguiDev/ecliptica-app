@@ -183,7 +183,7 @@ export function ChartView({ sky, date, place, onClose }) {
   const svg = useRef(null);
   const back = useRef(null);
 
-  useEffect(() => { back.current.focus(); }, []);
+  useEffect(() => { back.current.focus({ preventScroll: true }); }, []);
 
   const run = action => async () => {
     setNotice('');
@@ -204,18 +204,22 @@ export function ChartView({ sky, date, place, onClose }) {
     <div className="chart-view" role="dialog" aria-modal="true" aria-label="Mi carta astral"
       onKeyDown={e => { if (e.key === 'Escape') onClose(); }}>
       <div className="chart-column">
-        <button ref={back} type="button" className="icon-btn chart-back" aria-label="Volver" title="Volver" onClick={onClose}>
-          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-            <path d="M15 5l-7 7 7 7" />
-          </svg>
-        </button>
         <Chart svgRef={svg} sky={sky} date={date} place={place} detailed={detailed} />
         <label className="chart-toggle">
           Incluir hora y lugar
           <input type="checkbox" role="switch" checked={detailed} onChange={e => setDetailed(e.target.checked)} />
         </label>
         <div className="chart-actions">
-          <button type="button" className="glass-btn" onClick={run(download)}>Guardar imagen</button>
+          <button ref={back} type="button" className="glass-btn round" aria-label="Volver" title="Volver" onClick={onClose}>
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+              <path d="M15 5l-7 7 7 7" />
+            </svg>
+          </button>
+          <button type="button" className="glass-btn round" aria-label="Guardar imagen" title="Guardar imagen" onClick={run(download)}>
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+              <path d="M12 4v11m-4.5-4.5L12 15l4.5-4.5M5 19.5h14" />
+            </svg>
+          </button>
           <button type="button" className="light-btn" onClick={run(share)}>Compartir</button>
         </div>
         <p className="chart-notice" role="status">{notice}</p>
