@@ -131,7 +131,7 @@ input[type='range']:focus-visible {
   display: flex;
   justify-content: center;
   gap: 8px;
-  padding: 22px 0 10px;
+  padding: 0 0 14px;
 }
 .slide-dots span {
   width: 7px;
@@ -287,7 +287,7 @@ button:hover { background: #e75ce7; }
 .light-btn:active, .glass-btn:active { transform: scale(0.97); }
 .light-btn:focus-visible, .glass-btn:focus-visible { outline: 2px solid #f089e2; outline-offset: 3px; }
 
-.chart-row { display: flex; gap: 8px; height: 44px; margin-top: 4px; }
+.chart-row { display: flex; gap: 8px; height: 44px; margin-top: 12px; }
 .chart-row .glass-btn { display: flex; align-items: center; justify-content: center; gap: 8px; font-size: 14px; }
 .panel .chart-row .icon-btn { flex: none; width: 44px; height: 44px; }
 
