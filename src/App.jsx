@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
 import Scene from './Scene.jsx';
 import { SkyPanels } from './SkyPanels.jsx';
@@ -156,36 +156,47 @@ function usePanelSwipe() {
 }
 
 // La fecha y la hora son las del reloj del lugar elegido o, sin lugar, UTC.
-function DateForm({ date, place, dateRef, placeRef, onApply, onClose }) {
+function DateDialog({ date, place, focus, onApply, onClose }) {
   const [picked, setPicked] = useState(place);
+  const dateRef = useRef(null);
+  const placeRef = useRef(null);
+  const pressedBackdrop = useRef(false);
+  useEffect(() => { (focus === 'place' ? placeRef : dateRef).current.focus(); }, [focus]);
   const submit = e => {
     e.preventDefault();
     const { calendar, clock } = e.currentTarget.elements;
     onApply(calendar.valueAsNumber + clock.valueAsNumber, picked);
   };
   return (
-    <form className="panel-view date-view" onSubmit={submit}
-      onKeyDown={e => { if (e.key === 'Escape') onClose(); }}>
-      <div className="panel-top">
-        <h2>Fecha, hora y lugar</h2>
-        <button type="button" className="icon-btn" aria-label="Cancelar" onClick={onClose}>
-          <CloseIcon />
-        </button>
-      </div>
-      <div className="date-row">
-        <label>
-          Fecha
-          <input ref={dateRef} type="date" name="calendar" required min="1000-01-01" max="9999-12-31"
-            defaultValue={date.toISOString().slice(0, 10)} />
-        </label>
-        <label>
-          {picked ? 'Hora local' : 'Hora UTC'}
-          <input type="time" name="clock" required defaultValue={date.toISOString().slice(11, 16)} />
-        </label>
-      </div>
-      <PlaceField inputRef={placeRef} place={picked} onPick={setPicked} />
-      <button type="submit">Aplicar</button>
-    </form>
+    // Modal anclada arriba: el teclado en pantalla no la tapa ni desplaza la interfaz.
+    // Solo la cierra un toque completo en el fondo: un arrastre para desplazarla no cuenta.
+    <div className="date-modal"
+      onPointerDown={e => { pressedBackdrop.current = e.target === e.currentTarget; }}
+      onClick={e => { if (pressedBackdrop.current && e.target === e.currentTarget) onClose(); }}>
+      <form className="date-view" role="dialog" aria-modal="true" aria-labelledby="date-title" onSubmit={submit}
+        onKeyDown={e => { if (e.key === 'Escape') onClose(); }}>
+        <div className="panel-top">
+          <h2 id="date-title">Fecha, hora y lugar</h2>
+          <button type="button" className="icon-btn" aria-label="Cancelar" onClick={onClose}>
+            <CloseIcon />
+          </button>
+        </div>
+        {/* El lugar va primero: su lista se abre hacia abajo sin quedar bajo el teclado. */}
+        <PlaceField inputRef={placeRef} place={picked} onPick={setPicked} />
+        <div className="date-row">
+          <label>
+            Fecha
+            <input ref={dateRef} type="date" name="calendar" required min="1000-01-01" max="9999-12-31"
+              defaultValue={date.toISOString().slice(0, 10)} />
+          </label>
+          <label>
+            {picked ? 'Hora local' : 'Hora UTC'}
+            <input type="time" name="clock" required defaultValue={date.toISOString().slice(11, 16)} />
+          </label>
+        </div>
+        <button type="submit" className="glass-btn">Aplicar</button>
+      </form>
+    </div>
   );
 }
 
@@ -200,7 +211,8 @@ export default function App() {
   const [panel, setPanel] = useState(null);
   const [othersVisible, setOthersVisible] = useState(true);
   const [tiltVisible, setTiltVisible] = useState(false);
-  const [view, setView] = useState('main'); // 'main' | 'menu' | 'date'
+  const [view, setView] = useState('main'); // 'main' | 'menu'
+  const [dateFocus, setDateFocus] = useState(null); // null | 'date' | 'place': campo que recibe el foco al abrir
   const [chartOpen, setChartOpen] = useState(false);
   const { slide, offset, handlers, move } = usePanelSwipe();
   const music = useAmbientMusic();
@@ -208,15 +220,13 @@ export default function App() {
   const layersBtn = useRef(null);
   const closeBtn = useRef(null);
   const dateBtn = useRef(null);
-  const dateInput = useRef(null);
   const chartBtn = useRef(null);
-  const placeInput = useRef(null);
 
   const date = new Date(toLocal(time, place?.zone));
   const sky = skyAt(new Date(time), place);
   const setLocalTime = local => setTime(toUtc(local, place?.zone));
   const musicPlaying = music.status === 'playing';
-  const running = playing && view !== 'date' && !chartOpen;
+  const running = playing && !dateFocus && !chartOpen;
   // La carta necesita el ascendente: se ofrece en su panel, ya con un lugar.
   const chartReady = Boolean(place) && SIGN_PANELS[slide] === 'ascendente';
   // La Luna avanza 13 veces más rápido que el Sol: con el panel solar abierto,
@@ -249,7 +259,10 @@ export default function App() {
     flushSync(() => setChartOpen(false));
     chartBtn.current?.focus();
   };
-  const closeDate = () => switchView('main', dateBtn);
+  const closeDate = () => {
+    flushSync(() => setDateFocus(null));
+    dateBtn.current?.focus();
+  };
   const applyDate = (local, nextPlace) => {
     setPlaying(false);
     setPlace(nextPlace);
@@ -262,10 +275,12 @@ export default function App() {
     <div className="app">
       <Scene sky={sky} place={place} playing={running} speed={byHour ? speed / 24 : speed} setTime={setTime} byHour={byHour} lunarVisible={lunarVisible} othersVisible={othersVisible} tiltVisible={tiltVisible} panel={panel} />
 
+      {dateFocus && <DateDialog date={date} place={place} focus={dateFocus} onApply={applyDate} onClose={closeDate} />}
+
       {chartOpen && <ChartView sky={sky} date={date} place={place} onClose={closeChart} />}
 
       {uiVisible ? (
-        <div className="panel" ref={setPanel} inert={chartOpen} {...(view === 'main' ? handlers : {})}>
+        <div className="panel" ref={setPanel} inert={chartOpen || Boolean(dateFocus)} {...(view === 'main' ? handlers : {})}>
           <div className={`panel-view${view === 'main' ? '' : ' is-hidden'}`} inert={view !== 'main'}>
             <div className="panel-top">
               <h1>Sol y Luna<br />en la eclíptica</h1>
@@ -319,7 +334,7 @@ export default function App() {
               </div>
               <div className="slide-track" style={{ transform: `translateX(calc(-${slide * 100}% + ${offset}px))` }}>
                 <SkyPanels time={time} date={date} sky={sky} place={place} tiltVisible={tiltVisible} setTime={setLocalTime}
-                  pause={scrub} active={SIGN_PANELS[slide]} onChoosePlace={() => switchView('date', placeInput)} />
+                  pause={scrub} active={SIGN_PANELS[slide]} onChoosePlace={() => setDateFocus('place')} />
               </div>
             </div>
             {chartReady ? (
@@ -330,7 +345,7 @@ export default function App() {
                   ref={dateBtn}
                   aria-label="Elegir fecha, hora y lugar"
                   title="Elegir fecha, hora y lugar"
-                  onClick={() => switchView('date', dateInput)}
+                  onClick={() => setDateFocus('date')}
                 >
                   <CalendarIcon />
                 </button>
@@ -340,7 +355,7 @@ export default function App() {
               </div>
             ) : (
               <div className="chart-row">
-                <button type="button" className="glass-btn" ref={dateBtn} onClick={() => switchView('date', dateInput)}>
+                <button type="button" className="glass-btn" ref={dateBtn} onClick={() => setDateFocus('date')}>
                   <CalendarIcon />
                   Seleccionar fecha, hora y lugar
                 </button>
@@ -363,10 +378,6 @@ export default function App() {
 
             <p className="hint">Arrastra para rotar la vista · rueda para acercar</p>
           </div>
-
-          {view === 'date' && (
-            <DateForm date={date} place={place} dateRef={dateInput} placeRef={placeInput} onApply={applyDate} onClose={closeDate} />
-          )}
 
           <div className={`panel-view menu-view${view === 'menu' ? '' : ' is-hidden'}`} inert={view !== 'menu'}>
             <div className="panel-top">
