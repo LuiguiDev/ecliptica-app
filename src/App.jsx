@@ -194,7 +194,7 @@ function DateDialog({ date, place, focus, onApply, onClose }) {
             <input type="time" name="clock" required defaultValue={date.toISOString().slice(11, 16)} />
           </label>
         </div>
-        <button type="submit">Aplicar</button>
+        <button type="submit" className="glass-btn">Aplicar</button>
       </form>
     </div>
   );
