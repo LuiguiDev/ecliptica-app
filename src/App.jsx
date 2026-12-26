@@ -3,6 +3,7 @@ import { flushSync } from 'react-dom';
 import Scene from './Scene.jsx';
 import { SkyPanels } from './SkyPanels.jsx';
 import { PlaceField } from './PlaceField.jsx';
+import { ChartView } from './ChartView.jsx';
 import { loadPlace, savePlace, toLocal, toUtc } from './place.js';
 import { skyAt } from './sky.js';
 import { useAmbientMusic } from './music.js';
@@ -23,6 +24,14 @@ function LayersIcon() {
       <path d="M9 2L16 6l-7 4-7-4z" />
       <path d="M2 9.5l7 4 7-4" />
       <path d="M2 13l7 4 7-4" />
+    </svg>
+  );
+}
+
+function CalendarIcon() {
+  return (
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
+      <path d="M4 5h16v15H4zM4 10h16M8 3v4M16 3v4" />
     </svg>
   );
 }
@@ -192,6 +201,7 @@ export default function App() {
   const [othersVisible, setOthersVisible] = useState(true);
   const [tiltVisible, setTiltVisible] = useState(false);
   const [view, setView] = useState('main'); // 'main' | 'menu' | 'date'
+  const [chartOpen, setChartOpen] = useState(false);
   const { slide, offset, handlers, move } = usePanelSwipe();
   const music = useAmbientMusic();
   const scrubTimer = useRef(null);
@@ -199,13 +209,16 @@ export default function App() {
   const closeBtn = useRef(null);
   const dateBtn = useRef(null);
   const dateInput = useRef(null);
+  const chartBtn = useRef(null);
   const placeInput = useRef(null);
 
   const date = new Date(toLocal(time, place?.zone));
   const sky = skyAt(new Date(time), place);
   const setLocalTime = local => setTime(toUtc(local, place?.zone));
   const musicPlaying = music.status === 'playing';
-  const running = playing && view !== 'date';
+  const running = playing && view !== 'date' && !chartOpen;
+  // La carta necesita el ascendente: se ofrece en su panel, ya con un lugar.
+  const chartReady = Boolean(place) && SIGN_PANELS[slide] === 'ascendente';
   // La Luna avanza 13 veces más rápido que el Sol: con el panel solar abierto,
   // su flecha y su signo se ocultan mientras corre el tiempo.
   const lunarVisible = SIGN_PANELS[slide] !== 'solar' || !(running || scrubbing);
@@ -232,6 +245,10 @@ export default function App() {
     music.prefetch().catch(() => {});
     switchView('menu', closeBtn);
   };
+  const closeChart = () => {
+    flushSync(() => setChartOpen(false));
+    chartBtn.current?.focus();
+  };
   const closeDate = () => switchView('main', dateBtn);
   const applyDate = (local, nextPlace) => {
     setPlaying(false);
@@ -244,6 +261,8 @@ export default function App() {
   return (
     <div className="app">
       <Scene sky={sky} place={place} playing={running} speed={byHour ? speed / 24 : speed} setTime={setTime} byHour={byHour} lunarVisible={lunarVisible} othersVisible={othersVisible} tiltVisible={tiltVisible} panel={panel} />
+
+      {chartOpen && <ChartView sky={sky} date={date} place={place} onClose={closeChart} />}
 
       {uiVisible ? (
         <div className="panel" ref={setPanel} {...(view === 'main' ? handlers : {})}>
@@ -303,14 +322,32 @@ export default function App() {
                 ))}
               </div>
             </div>
-            <button
-              type="button"
-              className="date-link"
-              ref={dateBtn}
-              onClick={() => switchView('date', dateInput)}
-            >
-              seleccionar fecha, hora y lugar
-            </button>
+            {chartReady ? (
+              <div className="chart-row">
+                <button
+                  type="button"
+                  className="icon-btn"
+                  ref={dateBtn}
+                  aria-label="Elegir fecha, hora y lugar"
+                  title="Elegir fecha, hora y lugar"
+                  onClick={() => switchView('date', dateInput)}
+                >
+                  <CalendarIcon />
+                </button>
+                <button type="button" className="light-btn" ref={chartBtn} onClick={() => setChartOpen(true)}>
+                  Ver mi carta →
+                </button>
+              </div>
+            ) : (
+              <button
+                type="button"
+                className="date-link"
+                ref={dateBtn}
+                onClick={() => switchView('date', dateInput)}
+              >
+                seleccionar fecha, hora y lugar
+              </button>
+            )}
 
             <div className="control row speed-row">
               <label>
