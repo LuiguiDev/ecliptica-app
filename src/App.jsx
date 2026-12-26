@@ -265,7 +265,7 @@ export default function App() {
       {chartOpen && <ChartView sky={sky} date={date} place={place} onClose={closeChart} />}
 
       {uiVisible ? (
-        <div className="panel" ref={setPanel} {...(view === 'main' ? handlers : {})}>
+        <div className="panel" ref={setPanel} inert={chartOpen} {...(view === 'main' ? handlers : {})}>
           <div className={`panel-view${view === 'main' ? '' : ' is-hidden'}`} inert={view !== 'main'}>
             <div className="panel-top">
               <h1>Sol y Luna<br />en la eclíptica</h1>
