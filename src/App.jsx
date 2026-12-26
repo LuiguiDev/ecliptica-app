@@ -177,6 +177,8 @@ function DateDialog({ date, place, focus, onApply, onClose }) {
             <CloseIcon />
           </button>
         </div>
+        {/* El lugar va primero: su lista se abre hacia abajo sin quedar bajo el teclado. */}
+        <PlaceField inputRef={placeRef} place={picked} onPick={setPicked} />
         <div className="date-row">
           <label>
             Fecha
@@ -188,7 +190,6 @@ function DateDialog({ date, place, focus, onApply, onClose }) {
             <input type="time" name="clock" required defaultValue={date.toISOString().slice(11, 16)} />
           </label>
         </div>
-        <PlaceField inputRef={placeRef} place={picked} onPick={setPicked} />
         <button type="submit">Aplicar</button>
       </form>
     </div>

@@ -212,7 +212,7 @@ input[type='range']:focus-visible {
   align-items: flex-start;
   justify-content: center;
   overflow: auto;
-  padding: max(16px, env(safe-area-inset-top, 0px), min(12vh, 96px)) 12px 16px;
+  padding: max(16px, env(safe-area-inset-top, 0px), min(8vh, 96px)) 12px 16px;
   background: rgba(3, 3, 12, 0.6);
   backdrop-filter: blur(3px);
 }
@@ -248,7 +248,7 @@ input[type='range']:focus-visible {
 .place-head a { font-size: 11px; color: #9a9ac0; }
 .place-popup {
   position: absolute;
-  bottom: calc(100% + 2px);
+  top: calc(100% + 2px);
   left: 0;
   right: 0;
   z-index: 1;
@@ -575,6 +575,10 @@ button:hover { background: #e75ce7; }
 }
 
 @media (max-width: 370px) and (orientation: portrait) {
+  .date-modal { padding-inline: 8px; }
+  .date-view { padding: 14px; }
+  .date-row { gap: 8px; }
+  .date-row input { padding-inline: 8px 4px; }
   .chart-column { --row-bottom: 29px; --row-inset: calc(27px - (100vw - var(--card)) / 2); }
 }
 
