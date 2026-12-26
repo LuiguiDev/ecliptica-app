@@ -181,9 +181,9 @@ export function ChartView({ sky, date, place, onClose }) {
   const [detailed, setDetailed] = useState(true);
   const [notice, setNotice] = useState('');
   const svg = useRef(null);
-  const back = useRef(null);
+  const view = useRef(null);
 
-  useEffect(() => { back.current.focus({ preventScroll: true }); }, []);
+  useEffect(() => { view.current.focus(); }, []);
 
   const run = action => async () => {
     setNotice('');
@@ -201,7 +201,7 @@ export function ChartView({ sky, date, place, onClose }) {
   };
 
   return (
-    <div className="chart-view" role="dialog" aria-modal="true" aria-label="Mi carta astral"
+    <div ref={view} tabIndex={-1} className="chart-view" role="dialog" aria-modal="true" aria-label="Mi carta astral"
       onKeyDown={e => { if (e.key === 'Escape') onClose(); }}>
       <div className="chart-column">
         <Chart svgRef={svg} sky={sky} date={date} place={place} detailed={detailed} />
@@ -210,7 +210,7 @@ export function ChartView({ sky, date, place, onClose }) {
           <input type="checkbox" role="switch" checked={detailed} onChange={e => setDetailed(e.target.checked)} />
         </label>
         <div className="chart-actions">
-          <button ref={back} type="button" className="glass-btn round" aria-label="Volver" title="Volver" onClick={onClose}>
+          <button type="button" className="glass-btn round" aria-label="Volver" title="Volver" onClick={onClose}>
             <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
               <path d="M15 5l-7 7 7 7" />
             </svg>

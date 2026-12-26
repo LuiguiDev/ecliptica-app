@@ -310,6 +310,7 @@ button:hover { background: #e75ce7; }
   overflow: auto;
   color: #fff;
   background: #060712;
+  outline: none;
 }
 .chart-column {
   /* La carta mide 9:16 y cede alto a los controles; en pantallas bajas conserva un ancho legible y la vista se desplaza. */
