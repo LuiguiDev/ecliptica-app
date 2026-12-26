@@ -312,14 +312,14 @@ export default function App() {
                 if (e.key === 'ArrowLeft') move(-1);
               }}
             >
-              <div className="slide-track" style={{ transform: `translateX(calc(-${slide * 100}% + ${offset}px))` }}>
-                <SkyPanels time={time} date={date} sky={sky} place={place} tiltVisible={tiltVisible} setTime={setLocalTime}
-                  pause={scrub} active={SIGN_PANELS[slide]} onChoosePlace={() => switchView('date', placeInput)} />
-              </div>
               <div className="slide-dots" aria-hidden="true">
                 {SIGN_PANELS.map((name, i) => (
                   <span key={name} className={`${name}${i === slide ? ' is-current' : ''}`} />
                 ))}
+              </div>
+              <div className="slide-track" style={{ transform: `translateX(calc(-${slide * 100}% + ${offset}px))` }}>
+                <SkyPanels time={time} date={date} sky={sky} place={place} tiltVisible={tiltVisible} setTime={setLocalTime}
+                  pause={scrub} active={SIGN_PANELS[slide]} onChoosePlace={() => switchView('date', placeInput)} />
               </div>
             </div>
             {chartReady ? (

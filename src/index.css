@@ -104,7 +104,8 @@ input[type='range']:focus-visible {
   --thumb-glow: rgba(110, 255, 120, 0.8);
 }
 .sky-carousel {
-  margin: 24px -10px 0;
+  margin: 16px -10px 0;
+  padding-bottom: 6px;
   overflow: clip;
   cursor: grab;
 }
@@ -131,7 +132,7 @@ input[type='range']:focus-visible {
   display: flex;
   justify-content: center;
   gap: 8px;
-  padding: 22px 0 10px;
+  padding: 8px 0 14px;
 }
 .slide-dots span {
   width: 7px;
@@ -287,7 +288,7 @@ button:hover { background: #e75ce7; }
 .light-btn:active, .glass-btn:active { transform: scale(0.97); }
 .light-btn:focus-visible, .glass-btn:focus-visible { outline: 2px solid #f089e2; outline-offset: 3px; }
 
-.chart-row { display: flex; gap: 8px; height: 44px; margin-top: 4px; }
+.chart-row { display: flex; gap: 8px; height: 44px; margin-top: 6px; }
 .chart-row .glass-btn { display: flex; align-items: center; justify-content: center; gap: 8px; font-size: 14px; }
 .panel .chart-row .icon-btn { flex: none; width: 44px; height: 44px; }
 
@@ -549,7 +550,7 @@ button:hover { background: #e75ce7; }
 @media (max-width: 760px) and (max-height: 800px) and (orientation: portrait) {
   .panel { padding: 16px 18px; }
   .chart-column { --row-bottom: 33px; --row-inset: calc(31px - (100vw - var(--card)) / 2); }
-  .sky-carousel { margin-top: 20px; }
+  .sky-carousel { margin-top: 12px; }
   .date-view { gap: 12px; }
 }
 
