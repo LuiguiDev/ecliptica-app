@@ -142,8 +142,11 @@ function Chart({ svgRef, sky, date, place, detailed }) {
         <SignCard body="moon" sign={sky.lunarSign} x={20} />
         <SignCard body="rising" sign={sky.risingSign} x={186} />
       </g>
-      <g textAnchor="middle" fontSize="16" fillOpacity="0.8">
-        {caption.map((line, i) => <text key={line} x="180" y={587 + 26 * i - 13 * (caption.length - 1)}>{line}</text>)}
+      <g textAnchor="middle" fillOpacity="0.8">
+        {caption.map((line, i) => (
+          // Los lugares largos reducen la letra para caber en el ancho de la carta.
+          <text key={line} x="180" y={587 + 26 * i - 13 * (caption.length - 1)} fontSize={Math.min(16, 580 / line.length)}>{line}</text>
+        ))}
       </g>
     </svg>
   );
