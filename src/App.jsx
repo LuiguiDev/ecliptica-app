@@ -209,7 +209,7 @@ export default function App() {
   const [hourSpeed, setHourSpeed] = useState(1); // horas por segundo, en el panel ascendente
   const [uiVisible, setUiVisible] = useState(true);
   const [panel, setPanel] = useState(null);
-  const [othersVisible, setOthersVisible] = useState(true);
+  const [othersVisible, setOthersVisible] = useState(false);
   const [tiltVisible, setTiltVisible] = useState(false);
   const [view, setView] = useState('main'); // 'main' | 'menu'
   const [dateFocus, setDateFocus] = useState(null); // null | 'date' | 'place': campo que recibe el foco al abrir
