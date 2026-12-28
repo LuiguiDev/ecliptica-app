@@ -88,6 +88,18 @@ Guía de identidad visual, decisiones de diseño y reglas operativas de `eclipti
 - **Modal de fecha, hora y lugar (`DateDialog`):** anclada arriba (`padding-top: min(8vh, 96px)`), `border-radius: 18px`, `padding: 24px 22px`, `gap: 22px`. El campo *Lugar* va primero con dropdown hacia abajo para que el teclado móvil no lo tape; se cierra solo con un toque completo en el fondo (`pointerdown` + `click`), `Escape` o `✕`.
 - **Carta astral (`ChartView`):** relación `9:16` (`360 × 640`, exportada a `3× = 1080 × 1920`), ancho mínimo legible `240 px` en landscape. Su fila inferior de botones se alinea exactamente con la del panel mediante `--row-bottom` y `--row-inset`.
 
+### Auditoría de consistencia en espaciados y radios (`src/index.css`)
+
+**Veredicto: consistencia parcial.** Los controles táctiles sí convergen a múltiplos de `4 px`, pero contenedores, paddings y radios acumulan valores ajustados «a ojo» entre PRs:
+
+- **Consistente (mantener):** `gap: 8px` es el ritmo dominante (10 usos en filas de botones, puntos del carrusel, iconos y labels); altura táctil fija de `44 px` en `.icon-btn`, `.chart-row` y `.chart-actions` (`36 px` en regla, música y `≤370px`); alineación exacta entre panel y carta mediante `--row-bottom` y `--row-inset`.
+- **Inconsistente (normalizar en futuras vistas):**
+  - **11 valores distintos de `gap`:** `2, 4, 5, 8, 10, 12, 14, 16, 18, 22 px` (varios separados por solo `2 px`).
+  - **Paddings casi iguales pero dispares:** panel escritorio (`18px 20px`), móvil (`18px 22px`), compacto (`16px 18px`) y modal (`24px 22px`).
+  - **10 valores distintos de `border-radius`:** `2, 6, 8, 12, 14, 18, 22, 24, 26, 32 px` (`22 / 24 / 26 px` difieren solo en `2 px`).
+  - **Altura de «Aplicar»:** `.date-view button[type='submit']` usa `min-height: 46px` frente a `44 px` en el resto de botones.
+- **Escala objetivo (base `4 px`):** espaciados `4 / 8 / 12 / 16 / 20 / 24 px`; radios `12` (inputs), `18` (modal), `24` (chips/carta), `32` (panel) y `999px` (píldoras).
+
 ---
 
 ## 5. Cómo evolucionó el diseño
