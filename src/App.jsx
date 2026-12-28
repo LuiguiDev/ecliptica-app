@@ -152,7 +152,7 @@ function usePanelSwipe() {
       setOffset(0);
     },
   };
-  return { slide, offset, handlers, move };
+  return { slide, setSlide, offset, handlers, move };
 }
 
 // La fecha y la hora son las del reloj del lugar elegido o, sin lugar, UTC.
@@ -214,7 +214,7 @@ export default function App() {
   const [view, setView] = useState('main'); // 'main' | 'menu'
   const [dateFocus, setDateFocus] = useState(null); // null | 'date' | 'place': campo que recibe el foco al abrir
   const [chartOpen, setChartOpen] = useState(false);
-  const { slide, offset, handlers, move } = usePanelSwipe();
+  const { slide, setSlide, offset, handlers, move } = usePanelSwipe();
   const music = useAmbientMusic();
   const scrubTimer = useRef(null);
   const layersBtn = useRef(null);
@@ -268,6 +268,7 @@ export default function App() {
     setPlace(nextPlace);
     savePlace(nextPlace);
     setTime(toUtc(local, nextPlace?.zone));
+    if (nextPlace) setSlide(SIGN_PANELS.length - 1);
     closeDate();
   };
 
