@@ -24,6 +24,13 @@ Astronomy Engine calcula las longitudes eclípticas geocéntricas. El panel luna
 
 El botón **Capas** abre el menú "Capas y ajustes": mostrar u ocultar las constelaciones fuera del zodiaco, la inclinación (eje terrestre a 23,44°, ecuador celeste y marcas de equinoccios y solsticios en la regla de fechas) y música ambiental: el preview de 30 s de «Mudmen» (Pink Floyd) desde la API de Deezer, consultada por JSONP porque no envía cabeceras CORS.
 
+## Logo monocromático
+
+En `public/` hay dos versiones monocromáticas del logo (PNG de 200 × 200 px con las esquinas transparentes). La app todavía no las usa; están disponibles para cuando hagan falta:
+
+- `logo-mono-fondo-blanco.png`: figuras negras y anillo gris sobre fondo blanco.
+- `logo-mono-fondo-negro.png`: figuras blancas y anillo gris sobre fondo negro.
+
 ## Ejecutar en desarrollo
 
 ```bash
